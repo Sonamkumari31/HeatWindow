@@ -39,3 +39,8 @@ def health_check():
 from app.api.scenario import router as scenario_router
 
 app.include_router(scenario_router)
+
+
+from app.api.thermal import router as thermal_router
+
+app.include_router(thermal_router)
