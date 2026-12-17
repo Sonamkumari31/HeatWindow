@@ -34,3 +34,8 @@ def health_check():
         "service": "HeatWindow Backend",
         "version": "0.1.0"
     }
+
+
+from app.api.scenario import router as scenario_router
+
+app.include_router(scenario_router)
