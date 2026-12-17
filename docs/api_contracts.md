@@ -209,3 +209,245 @@ feasible.
 The thermal engine evaluates temperature behavior.
 It does not determine whether sufficient resources exist
 to deliver the requested heating power.
+
+
+## 12. Heat Window Intelligence API
+
+### Endpoint
+
+POST /api/heat-window/calculate
+
+Owner: Developer B
+
+### Request
+
+The request uses the same structure as ThermalRequest:
+
+- scenario: Complete validated Scenario snapshot.
+- heating_allocations_kw: Mapping of building IDs
+  to delivered thermal heating power in kW.
+
+Missing building allocations default to zero.
+
+### Response
+
+Top-level fields:
+
+| Field | Type |
+|---|---|
+| scenario_id | string |
+| scenario_version | integer |
+| horizon_hours | number |
+| method | string |
+| results | array of BuildingHeatWindow |
+
+The method is linear_interpolation.
+
+Each BuildingHeatWindow contains:
+
+| Field | Type |
+|---|---|
+| building_id | string |
+| name | string |
+| initial_temp_c | number |
+| min_safe_temp_c | number |
+| heating_power_kw | number |
+| heat_window_hours | number or null |
+| crossing_timestamp | UTC datetime or null |
+| horizon_hours | number |
+| status | string |
+
+### Heat Window Status
+
+- already_unsafe: Initial temperature is at or below
+  the configured threshold. Heat Window equals zero.
+- threshold_crossed: First threshold crossing occurs
+  during the prediction horizon.
+- safe_within_horizon: No threshold crossing occurs
+  during the prediction horizon.
+
+When no crossing occurs, heat_window_hours and
+crossing_timestamp are null.
+
+Null must not be interpreted as zero.
+
+### Calculation Method
+
+The engine uses the first-order RC thermal forecast
+and estimates the first threshold crossing using
+linear interpolation between consecutive forecast points.
+
+The forecast uses rounded temperatures, so the
+crossing time is an approximation.
+
+### Validation
+
+The endpoint inherits ThermalRequest validation.
+
+Invalid building IDs, negative heating allocations,
+excessive building heating power and invalid weather
+inputs are rejected with HTTP 422.
+
+### Integration Notes
+
+- Results follow scenario building order.
+- All timestamps use UTC.
+- Heat Window measures the first threshold crossing.
+- It does not measure recovery time or cumulative
+  exposure below the threshold.
+- Resource availability and energy feasibility are
+  handled by the allocation engine.
+- Thresholds are synthetic prototype assumptions,
+  not certified medical safety limits.
+
+
+## 13. Risk Intelligence API
+
+### Endpoint
+
+POST /api/risk/calculate
+
+Owner: Developer B
+
+Model version: weighted_risk_v1
+
+### Request
+
+The request inherits ThermalRequest:
+
+- scenario: Complete validated Scenario snapshot.
+- heating_allocations_kw: Building-level delivered
+  thermal heating power in kW.
+
+### Response
+
+| Field | Type |
+|---|---|
+| scenario_id | string |
+| scenario_version | integer |
+| horizon_hours | number |
+| model | string |
+| total_buildings | integer |
+| immediate_action_count | integer |
+| average_risk_score | number |
+| results | array of BuildingRisk |
+
+Each BuildingRisk contains:
+
+| Field | Type |
+|---|---|
+| building_id | string |
+| name | string |
+| occupants | integer |
+| vulnerable_occupants | integer |
+| initial_temp_c | number |
+| min_safe_temp_c | number |
+| heating_power_kw | number |
+| heat_window_hours | number or null |
+| heat_window_status | string |
+| horizon_hours | number |
+| risk_score | number |
+| risk_level | string |
+| immediate_action_required | boolean |
+| priority_rank | integer |
+| components | object |
+
+Risk components:
+
+- thermal_urgency
+- vulnerability
+- criticality
+- population_exposure
+
+All components are normalized between zero and one.
+
+### Risk Formula
+
+Risk = 100 * (0.50*U + 0.25*V + 0.15*C + 0.10*P)
+
+Where:
+
+U = clamp(1 - HeatWindowHours / 6, 0, 1)
+
+V = vulnerable_occupants / occupants
+
+C = clamp(criticality_weight / 5, 0, 1)
+
+P = clamp(occupants / 150, 0, 1)
+
+Vulnerability equals zero for an empty building.
+
+When Heat Window is null, the forecast horizon
+is used as the effective crossing-time lower bound.
+
+### Model Parameters
+
+| Parameter | Value |
+|---|---|
+| Thermal urgency weight | 0.50 |
+| Vulnerability weight | 0.25 |
+| Criticality weight | 0.15 |
+| Population exposure weight | 0.10 |
+| Urgency reference window | 6 hours |
+| Reference population | 150 |
+| Reference criticality | 5 |
+
+### Risk Categories
+
+- low: 0 <= score < 25
+- moderate: 25 <= score < 50
+- high: 50 <= score < 75
+- critical: 75 <= score <= 100
+
+### Priority Ranking
+
+Results are sorted by:
+
+1. Immediate action required, true first.
+2. Risk score, descending.
+3. Building ID, ascending.
+
+Priority ranks begin at one.
+
+A building initially at or below its configured
+threshold receives the immediate-action flag.
+
+### Aggregation
+
+average_risk_score is the arithmetic mean of
+building risk scores, not a population-weighted mean.
+
+Risk scores are rounded to four decimal places.
+Normalized components are rounded to six decimals.
+
+### Optimization Integration
+
+The allocation engine may import:
+
+- app.engines.risk.calculate_risk
+- app.engines.risk.rank_building_risks
+- app.engines.heat_window.calculate_heat_window
+- app.engines.thermal.predict_temperature
+
+Direct Python imports are preferred for backend
+optimization loops.
+
+Risk scores alone must not determine allocations.
+The optimizer should also consider Heat Window,
+thermal recovery, resource constraints and
+marginal heating benefits.
+
+Results must be matched using building_id,
+not array position.
+
+### Limitations
+
+- The risk formula is a proposed MVP heuristic.
+- Model parameters require joint developer approval.
+- Risk scores are not probabilities of injury or death.
+- Thermal urgency saturates beyond six hours.
+- Immediate-action flags describe initial conditions,
+  not predicted recovery.
+- Heating feasibility is not enforced by this API.
+- This model is not validated for real-world
+  emergency or medical decision-making.

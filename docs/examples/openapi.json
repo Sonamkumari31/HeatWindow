@@ -1,0 +1,927 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HeatWindow API",
+    "description": "Emergency Thermal Intelligence & Resource Allocation System",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health Check",
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenario": {
+      "get": {
+        "tags": [
+          "Scenario"
+        ],
+        "summary": "Get Scenario",
+        "operationId": "get_scenario_api_scenario_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scenario"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/thermal/predict": {
+      "post": {
+        "tags": [
+          "Thermal Intelligence"
+        ],
+        "summary": "Thermal Predict",
+        "operationId": "thermal_predict_api_thermal_predict_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThermalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThermalResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/heat-window/calculate": {
+      "post": {
+        "tags": [
+          "Heat Window Intelligence"
+        ],
+        "summary": "Heat Window Calculate",
+        "operationId": "heat_window_calculate_api_heat_window_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeatWindowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeatWindowResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/risk/calculate": {
+      "post": {
+        "tags": [
+          "Risk Intelligence"
+        ],
+        "summary": "Risk Calculate",
+        "operationId": "risk_calculate_api_risk_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Building": {
+        "properties": {
+          "building_id": {
+            "type": "string",
+            "pattern": "^B\\d{3}$",
+            "title": "Building Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "building_type": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Building Type"
+          },
+          "occupants": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Occupants"
+          },
+          "vulnerable_occupants": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Vulnerable Occupants"
+          },
+          "indoor_temp_c": {
+            "type": "number",
+            "title": "Indoor Temp C"
+          },
+          "min_safe_temp_c": {
+            "type": "number",
+            "title": "Min Safe Temp C"
+          },
+          "thermal_resistance_k_per_kw": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Thermal Resistance K Per Kw"
+          },
+          "thermal_capacitance_kwh_per_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Thermal Capacitance Kwh Per K"
+          },
+          "max_heating_power_kw": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Max Heating Power Kw"
+          },
+          "criticality_weight": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Criticality Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "building_id",
+          "name",
+          "building_type",
+          "occupants",
+          "vulnerable_occupants",
+          "indoor_temp_c",
+          "min_safe_temp_c",
+          "thermal_resistance_k_per_kw",
+          "thermal_capacitance_kwh_per_k",
+          "max_heating_power_kw",
+          "criticality_weight"
+        ],
+        "title": "Building"
+      },
+      "BuildingHeatWindow": {
+        "properties": {
+          "building_id": {
+            "type": "string",
+            "title": "Building Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "initial_temp_c": {
+            "type": "number",
+            "title": "Initial Temp C"
+          },
+          "min_safe_temp_c": {
+            "type": "number",
+            "title": "Min Safe Temp C"
+          },
+          "heating_power_kw": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Heating Power Kw"
+          },
+          "heat_window_hours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat Window Hours"
+          },
+          "crossing_timestamp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crossing Timestamp"
+          },
+          "horizon_hours": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Horizon Hours"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HeatWindowStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "building_id",
+          "name",
+          "initial_temp_c",
+          "min_safe_temp_c",
+          "heating_power_kw",
+          "horizon_hours",
+          "status"
+        ],
+        "title": "BuildingHeatWindow"
+      },
+      "BuildingRisk": {
+        "properties": {
+          "building_id": {
+            "type": "string",
+            "title": "Building Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "occupants": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Occupants"
+          },
+          "vulnerable_occupants": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Vulnerable Occupants"
+          },
+          "initial_temp_c": {
+            "type": "number",
+            "title": "Initial Temp C"
+          },
+          "min_safe_temp_c": {
+            "type": "number",
+            "title": "Min Safe Temp C"
+          },
+          "heating_power_kw": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Heating Power Kw"
+          },
+          "heat_window_hours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat Window Hours"
+          },
+          "heat_window_status": {
+            "$ref": "#/components/schemas/HeatWindowStatus"
+          },
+          "horizon_hours": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Horizon Hours"
+          },
+          "risk_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Risk Score"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "immediate_action_required": {
+            "type": "boolean",
+            "title": "Immediate Action Required"
+          },
+          "priority_rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Priority Rank"
+          },
+          "components": {
+            "$ref": "#/components/schemas/RiskComponents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "building_id",
+          "name",
+          "occupants",
+          "vulnerable_occupants",
+          "initial_temp_c",
+          "min_safe_temp_c",
+          "heating_power_kw",
+          "heat_window_status",
+          "horizon_hours",
+          "risk_score",
+          "risk_level",
+          "immediate_action_required",
+          "priority_rank",
+          "components"
+        ],
+        "title": "BuildingRisk"
+      },
+      "BuildingThermalPrediction": {
+        "properties": {
+          "building_id": {
+            "type": "string",
+            "title": "Building Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "initial_temp_c": {
+            "type": "number",
+            "title": "Initial Temp C"
+          },
+          "final_temp_c": {
+            "type": "number",
+            "title": "Final Temp C"
+          },
+          "min_safe_temp_c": {
+            "type": "number",
+            "title": "Min Safe Temp C"
+          },
+          "heating_power_kw": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Heating Power Kw"
+          },
+          "heating_demand_kw": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Heating Demand Kw"
+          },
+          "forecast": {
+            "items": {
+              "$ref": "#/components/schemas/TemperaturePoint"
+            },
+            "type": "array",
+            "title": "Forecast"
+          }
+        },
+        "type": "object",
+        "required": [
+          "building_id",
+          "name",
+          "initial_temp_c",
+          "final_temp_c",
+          "min_safe_temp_c",
+          "heating_power_kw",
+          "heating_demand_kw",
+          "forecast"
+        ],
+        "title": "BuildingThermalPrediction"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HeatWindowRequest": {
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "heating_allocations_kw": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Heating Allocations Kw"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario"
+        ],
+        "title": "HeatWindowRequest",
+        "description": "Reuses scenario and heating allocation validation\nfrom the thermal prediction request."
+      },
+      "HeatWindowResponse": {
+        "properties": {
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "scenario_version": {
+            "type": "integer",
+            "title": "Scenario Version"
+          },
+          "horizon_hours": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Horizon Hours"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "default": "linear_interpolation"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BuildingHeatWindow"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "scenario_version",
+          "horizon_hours",
+          "results"
+        ],
+        "title": "HeatWindowResponse"
+      },
+      "HeatWindowStatus": {
+        "type": "string",
+        "enum": [
+          "already_unsafe",
+          "threshold_crossed",
+          "safe_within_horizon"
+        ],
+        "title": "HeatWindowStatus"
+      },
+      "Resource": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "pattern": "^[GH]\\d{3}$",
+            "title": "Resource Id"
+          },
+          "resource_type": {
+            "$ref": "#/components/schemas/ResourceType"
+          },
+          "capacity_kw": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Capacity Kw"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "default": true
+          },
+          "remaining_energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Energy Kwh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "resource_type",
+          "capacity_kw"
+        ],
+        "title": "Resource"
+      },
+      "ResourceType": {
+        "type": "string",
+        "enum": [
+          "generator",
+          "heater"
+        ],
+        "title": "ResourceType"
+      },
+      "RiskComponents": {
+        "properties": {
+          "thermal_urgency": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Thermal Urgency"
+          },
+          "vulnerability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vulnerability"
+          },
+          "criticality": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Criticality"
+          },
+          "population_exposure": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Population Exposure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thermal_urgency",
+          "vulnerability",
+          "criticality",
+          "population_exposure"
+        ],
+        "title": "RiskComponents"
+      },
+      "RiskLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "moderate",
+          "high",
+          "critical"
+        ],
+        "title": "RiskLevel"
+      },
+      "RiskRequest": {
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "heating_allocations_kw": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Heating Allocations Kw"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario"
+        ],
+        "title": "RiskRequest",
+        "description": "Reuse scenario and heating allocation validation."
+      },
+      "RiskResponse": {
+        "properties": {
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "scenario_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Scenario Version"
+          },
+          "horizon_hours": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Horizon Hours"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "weighted_risk_v1"
+          },
+          "total_buildings": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Total Buildings"
+          },
+          "immediate_action_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Immediate Action Count"
+          },
+          "average_risk_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Average Risk Score"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BuildingRisk"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "scenario_version",
+          "horizon_hours",
+          "total_buildings",
+          "immediate_action_count",
+          "average_risk_score",
+          "results"
+        ],
+        "title": "RiskResponse"
+      },
+      "Scenario": {
+        "properties": {
+          "scenario_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Scenario Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "default": 1
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "buildings": {
+            "items": {
+              "$ref": "#/components/schemas/Building"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Buildings"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/Resource"
+            },
+            "type": "array",
+            "title": "Resources"
+          },
+          "weather": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherPoint"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Weather"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "timestamp",
+          "buildings",
+          "resources",
+          "weather"
+        ],
+        "title": "Scenario"
+      },
+      "TemperaturePoint": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "elapsed_hours": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Elapsed Hours"
+          },
+          "indoor_temp_c": {
+            "type": "number",
+            "title": "Indoor Temp C"
+          },
+          "outdoor_temp_c": {
+            "type": "number",
+            "title": "Outdoor Temp C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timestamp",
+          "elapsed_hours",
+          "indoor_temp_c",
+          "outdoor_temp_c"
+        ],
+        "title": "TemperaturePoint"
+      },
+      "ThermalRequest": {
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "heating_allocations_kw": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Heating Allocations Kw"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario"
+        ],
+        "title": "ThermalRequest"
+      },
+      "ThermalResponse": {
+        "properties": {
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "scenario_version": {
+            "type": "integer",
+            "title": "Scenario Version"
+          },
+          "horizon_hours": {
+            "type": "number",
+            "title": "Horizon Hours"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "first_order_rc"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/BuildingThermalPrediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "scenario_version",
+          "horizon_hours",
+          "predictions"
+        ],
+        "title": "ThermalResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WeatherPoint": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "outdoor_temp_c": {
+            "type": "number",
+            "title": "Outdoor Temp C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timestamp",
+          "outdoor_temp_c"
+        ],
+        "title": "WeatherPoint"
+      }
+    }
+  }
+}
