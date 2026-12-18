@@ -1,14 +1,29 @@
+
+import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Sidebar from '../components/common/Sidebar'
+import Topbar from '../components/common/Topbar'
 
 function MainLayout() {
-  return (
-    <div className="flex min-h-screen bg-slate-50">
-      <Sidebar />
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
-      <main className="min-w-0 flex-1 p-8">
-        <Outlet />
-      </main>
+  const closeSidebar = () => setSidebarOpen(false)
+  const openSidebar = () => setSidebarOpen(true)
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={closeSidebar}
+      />
+
+      <div className="main-panel">
+        <Topbar onMenuClick={openSidebar} />
+
+        <main className="page-content">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }

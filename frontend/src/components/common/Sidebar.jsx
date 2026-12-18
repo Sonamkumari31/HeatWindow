@@ -1,49 +1,123 @@
-import { NavLink } from 'react-router-dom'
 
-const navigationItems = [
-  { name: 'Dashboard', path: '/' },
-  { name: 'Buildings', path: '/buildings' },
-  { name: 'Heat Windows', path: '/heat-windows' },
-  { name: 'Optimization', path: '/optimization' },
-  { name: 'Risk Analysis', path: '/risk' },
-  { name: 'Simulation', path: '/simulation' },
+import { NavLink } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Building2,
+  CalendarClock,
+  SlidersHorizontal,
+  ShieldAlert,
+  FlaskConical,
+  Activity,
+  Settings,
+  X,
+  ArrowRightLeft,
+  Gauge,
+  Thermometer,
+  Siren,
+} from 'lucide-react'
+
+const navigationGroups = [
+  {
+    label: 'WORKSPACE',
+    items: [
+      { name: 'Command Overview', path: '/', icon: LayoutDashboard },
+      { name: 'Buildings', path: '/buildings', icon: Building2 },
+      { name: 'Intervention Windows', path: '/heat-windows', icon: CalendarClock },
+    ],
+  },
+  {
+    label: 'INTELLIGENCE',
+    items: [
+      { name: 'Optimization & Allocation', path: '/optimization', icon: SlidersHorizontal },
+      { name: 'Disruption & Reallocation', path: '/disruptions', icon: ArrowRightLeft },
+      { name: 'Simulation Lab', path: '/simulation', icon: FlaskConical },
+      { name: 'Performance & Evaluation', path: '/performance', icon: Gauge },
+      { name: 'Thermal Intelligence', path: '/thermal-intelligence', icon: Thermometer },
+      { name: 'Risk Assessment', path: '/risk', icon: ShieldAlert },
+      { name: 'Incident Center', path: '/incidents', icon: Siren },
+    ],
+  },
 ]
 
-function Sidebar() {
+function Sidebar({ isOpen, onClose }) {
   return (
-    <aside className="flex min-h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-950 p-5 text-white">
-      <div className="mb-10">
-        <h1 className="text-2xl font-bold tracking-tight">HeatWindow</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Thermal Optimization Platform
-        </p>
-      </div>
+    <>
+      {isOpen && (
+        <div className="sidebar-overlay" onClick={onClose} aria-hidden="true" />
+      )}
 
-      <nav className="flex flex-col gap-2">
-        {navigationItems.map((item) => (
+      <aside className={`sidebar ${isOpen ? 'mobile-open' : ''}`}>
+        <div className="sidebar-brand">
+          <div className="brand-mark">
+            <Activity size={22} />
+          </div>
+
+          <div className="brand-info">
+            <span className="brand-name">HEATWINDOW</span>
+            <span className="brand-caption">THERMAL OPERATIONS PLATFORM</span>
+          </div>
+
+          <button
+            type="button"
+            className="sidebar-close"
+            onClick={onClose}
+            aria-label="Close navigation"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="sidebar-environment">
+          <span className="status-dot" />
+          SYSTEM DEVELOPMENT
+        </div>
+
+        <nav className="sidebar-navigation">
+          {navigationGroups.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <p className="nav-group-label">{group.label}</p>
+
+              {group.items.map((item) => {
+                const Icon = item.icon
+
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.path === '/'}
+                    onClick={onClose}
+                    className={({ isActive }) =>
+                      `nav-item ${isActive ? 'active' : ''}`
+                    }
+                  >
+                    <Icon size={18} strokeWidth={1.8} />
+                    <span>{item.name}</span>
+                  </NavLink>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
           <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
+            to="/settings"
+            onClick={onClose}
             className={({ isActive }) =>
-              `rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`
+              `sidebar-footer-item ${isActive ? 'active' : ''}`
             }
           >
-            {item.name}
+            <Settings size={17} />
+            <span>Platform Settings</span>
           </NavLink>
-        ))}
-      </nav>
 
-      <div className="mt-auto border-t border-slate-800 pt-5">
-        <p className="text-xs text-slate-500">
-          HeatWindow Development
-        </p>
-      </div>
-    </aside>
+          <div className="sidebar-version">
+            <span>HEATWINDOW</span>
+            <span>DEVELOPMENT BUILD</span>
+          </div>
+        </div>
+      </aside>
+    </>
   )
 }
 
