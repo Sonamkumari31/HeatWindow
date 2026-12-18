@@ -126,3 +126,86 @@ POST /api/evaluation/compare
 - Optimization objective function
 - Evaluation metrics
 - Heat Window threshold assumptions
+
+## 11. Thermal Prediction API
+
+Endpoint: POST /api/thermal/predict
+
+### Request
+
+- scenario: Scenario object
+- heating_allocations_kw: dictionary mapping building IDs
+  to delivered thermal power in kW
+
+Example heating allocation:
+
+{
+  "B001": 40,
+  "B002": 20
+}
+
+Buildings omitted from the allocation receive zero heating.
+
+### Response
+
+- scenario_id: string
+- scenario_version: integer
+- horizon_hours: float
+- model: first_order_rc
+- predictions: array of building thermal predictions
+
+Each building prediction contains:
+
+- building_id: string
+- name: string
+- initial_temp_c: float
+- final_temp_c: float
+- min_safe_temp_c: float
+- heating_power_kw: float
+- heating_demand_kw: float
+- forecast: array of temperature points
+
+Each forecast point contains:
+
+- timestamp: ISO 8601 UTC
+- elapsed_hours: float
+- indoor_temp_c: float
+- outdoor_temp_c: float
+
+### Validation
+
+- Unknown building IDs are rejected.
+- Negative heating allocations are rejected.
+- Allocations above building heating capacity are rejected.
+- Non-finite numeric inputs are rejected by the shared
+  numeric schemas and thermal request schema.
+- Weather must start at the scenario timestamp.
+- At least two weather points are required.
+- Invalid requests return HTTP 422 for covered validation
+  cases.
+
+### Model Assumptions
+
+- First-order resistance-capacitance thermal model.
+- Analytical solution for each weather interval.
+- Constant outdoor temperature within each interval.
+- Constant delivered heating power during the forecast.
+- Heating demand is steady-state maintenance power at
+  the initial outdoor temperature.
+- No resource depletion or generator compatibility
+  enforcement within the thermal engine.
+- No explicit solar gains or occupant-generated heat.
+- All demonstration parameters are synthetic.
+
+### Integration
+
+The optimization engine may call the thermal engine
+directly or use the thermal prediction API.
+
+Resource feasibility must be enforced by the allocation
+engine before treating an allocation as operationally
+feasible.
+
+The thermal engine evaluates temperature behavior.
+It does not determine whether sufficient resources exist
+to deliver the requested heating power.

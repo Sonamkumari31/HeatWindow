@@ -1,7 +1,10 @@
+from pydantic import ConfigDict
 from pydantic import BaseModel, Field, model_validator
 
 
 class Building(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     building_id: str = Field(pattern=r"^B\d{3}$")
     name: str = Field(min_length=1)
     building_type: str = Field(min_length=1)
