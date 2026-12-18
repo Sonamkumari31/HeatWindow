@@ -1,3 +1,4 @@
+from pydantic import ConfigDict
 from enum import Enum
 
 from pydantic import BaseModel, Field, model_validator
@@ -9,6 +10,8 @@ class ResourceType(str, Enum):
 
 
 class Resource(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     resource_id: str = Field(pattern=r"^[GH]\d{3}$")
     resource_type: ResourceType
 
