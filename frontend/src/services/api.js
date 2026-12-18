@@ -20,3 +20,28 @@ export async function getScenario() {
 
   return response.json()
 }
+export async function predictThermal(scenario, heatingAllocations = {}) {
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/thermal/predict`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        scenario,
+        heating_allocations_kw: heatingAllocations,
+      }),
+    })
+  } catch {
+    throw new Error('Cannot connect to the thermal prediction API.')
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(error.detail || `Thermal API failed: ${response.status}`)
+  }
+
+  return response.json()
+}

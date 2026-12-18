@@ -1,5 +1,6 @@
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { getScenario, predictThermal } from '../services/api'
 import {
   Info,
   Thermometer,
@@ -10,8 +11,6 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import {
-  Area,
-  AreaChart,
   CartesianGrid,
   Line,
   LineChart,
@@ -21,51 +20,16 @@ import {
   YAxis,
 } from 'recharts'
 
-const observedTemperature = [
-  { time: '08:00', temperature: 29.2 },
-  { time: '09:00', temperature: 30.1 },
-  { time: '10:00', temperature: 31.4 },
-  { time: '11:00', temperature: 33.2 },
-  { time: '12:00', temperature: 34.6 },
-  { time: '13:00', temperature: 35.1 },
-  { time: '14:00', temperature: 34.7 },
-  { time: '15:00', temperature: 33.8 },
-  { time: '16:00', temperature: 32.4 },
-]
-
-const predictedTemperature = [
-  { time: '17:00', temperature: 31.8 },
-  { time: '18:00', temperature: 30.6 },
-  { time: '19:00', temperature: 29.7 },
-  { time: '20:00', temperature: 28.9 },
-  { time: '21:00', temperature: 28.2 },
-  { time: '22:00', temperature: 27.8 },
-  { time: '23:00', temperature: 27.3 },
-  { time: '00:00', temperature: 26.9 },
-]
-
-const buildings = [
-  { name: 'North Residential Block', temperature: 35.1, condition: 'High', status: 'Elevated' },
-  { name: 'Engineering Building', temperature: 34.7, condition: 'High', status: 'Elevated' },
-  { name: 'Central Library', temperature: 31.8, condition: 'Moderate', status: 'Monitoring' },
-  { name: 'Administrative Block', temperature: 29.6, condition: 'Normal', status: 'Stable' },
-]
-
-const observedImprovement = [
-  { building: 'North Block', before: 34.8, after: 31.2 },
-  { building: 'Engineering', before: 35.2, after: 32.9 },
-  { building: 'Central Library', before: 33.9, after: 31.8 },
-  { building: 'Admin Block', before: 34.1, after: 32.5 },
-]
-
-const predictedImprovement = [
-  { building: 'North Block', current: 34.8, predicted: 29.8 },
-  { building: 'Engineering', current: 35.2, predicted: 30.7 },
-  { building: 'Central Library', current: 33.9, predicted: 29.9 },
-  { building: 'Admin Block', current: 34.1, predicted: 30.5 },
-]
-
 const panel = 'rounded-xl border border-white/[0.07] bg-[#131E2D] p-5'
+
+const chartColors = ['#35C5D8', '#FF8547', '#A78BFA', '#34D399', '#FBBF24', '#F472B6']
+
+function formatTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
 
 function MetricCard({ title, value, subtitle, icon: Icon, tone = 'cyan' }) {
   const toneClass = tone === 'orange'
@@ -103,23 +67,115 @@ function SectionHeading({ title, subtitle, tag }) {
 function StatusBadge({ status }) {
   const styles = {
     Elevated: 'bg-orange-400/10 text-orange-400',
-    Monitoring: 'bg-amber-400/10 text-amber-400',
     Stable: 'bg-emerald-400/10 text-emerald-400',
   }
 
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs ${styles[status]}`}>
+    <span className={`rounded-full px-2.5 py-1 text-xs ${styles[status] || 'bg-slate-400/10 text-slate-400'}`}>
       {status}
     </span>
   )
 }
 
-export default function ThermalIntelligence() {
-  const [selectedBuilding, setSelectedBuilding] = useState('All buildings')
+function LoadingPanel() {
+  return (
+    <div className={`${panel} py-12 text-center`}>
+      <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#35C5D8] border-t-transparent" />
+      <p className="text-sm text-slate-300">Loading thermal predictions...</p>
+      <p className="mt-1 text-xs text-slate-500">
+        Connecting to the HeatWindow backend.
+      </p>
+    </div>
+  )
+}
 
-  const filteredBuildings = selectedBuilding === 'All buildings'
-    ? buildings
-    : buildings.filter((building) => building.name === selectedBuilding)
+export default function ThermalIntelligence() {
+  const [thermalData, setThermalData] = useState(null)
+  const [selectedBuilding, setSelectedBuilding] = useState('All buildings')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    async function loadThermalData() {
+      try {
+        setLoading(true)
+        setError('')
+
+        const scenario = await getScenario()
+        const result = await predictThermal(scenario)
+
+        if (active) {
+          setThermalData(result)
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Unable to load thermal predictions.')
+        }
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadThermalData()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const predictions = thermalData?.predictions || []
+
+  const selectedPredictions = selectedBuilding === 'All buildings'
+    ? predictions
+    : predictions.filter(
+      (building) => building.building_id === selectedBuilding,
+    )
+
+  const chartData = useMemo(() => {
+    if (!selectedPredictions.length) return []
+
+    const referenceForecast = selectedPredictions[0].forecast || []
+
+    return referenceForecast.map((point, index) => {
+      const row = {
+        time: formatTime(point.timestamp),
+      }
+
+      selectedPredictions.forEach((building) => {
+        const forecastPoint = building.forecast?.[index]
+
+        if (forecastPoint) {
+          row[building.building_id] = forecastPoint.indoor_temp_c
+        }
+      })
+
+      return row
+    })
+  }, [selectedPredictions])
+
+  const belowSafeCount = predictions.filter((building) => {
+    const minimumTemperature = Math.min(
+      ...(building.forecast || []).map((point) => point.indoor_temp_c),
+      building.initial_temp_c,
+    )
+
+    return minimumTemperature < building.min_safe_temp_c
+  }).length
+
+  const totalForecastPoints = predictions.reduce(
+    (total, building) => total + (building.forecast?.length || 0),
+    0,
+  )
+
+  const selectedBuildingData = predictions.find(
+    (building) => building.building_id === selectedBuilding,
+  )
+
+  const forecastHorizon = thermalData?.horizon_hours
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -129,165 +185,396 @@ export default function ThermalIntelligence() {
             <Thermometer size={15} />
             Thermal monitoring and intelligence
           </div>
+
           <h1 className="text-2xl font-semibold text-white md:text-3xl">
             Thermal Intelligence
           </h1>
+
           <p className="mt-2 text-sm text-slate-400">
-            Monitor observed thermal conditions and review temperature forecasts.
+            Review scenario temperatures, building conditions and model-generated forecasts.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.07] px-3 py-2 text-xs text-amber-300">
+
+        <div className="flex items-center gap-2 rounded-lg border border-[#35C5D8]/20 bg-[#35C5D8]/[0.07] px-3 py-2 text-xs text-[#35C5D8]">
           <Info size={14} />
-          Demonstration data
+          Backend connected
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="Observed temperature" value="35.1°C" subtitle="Highest sample reading" icon={Thermometer} tone="orange" />
-        <MetricCard title="Buildings monitored" value="04" subtitle="Illustrative building records" icon={Building2} />
-        <MetricCard title="Elevated readings" value="02" subtitle="Buildings requiring attention" icon={AlertTriangle} tone="orange" />
-        <MetricCard title="Forecast horizon" value="08 hrs" subtitle="Illustrative forecast period" icon={Clock3} />
-      </div>
+      {loading && <LoadingPanel />}
 
-      <section className="rounded-xl border border-orange-400/20 bg-orange-400/[0.05] p-4">
-        <div className="flex items-start gap-3">
-          <Info size={18} className="mt-0.5 shrink-0 text-orange-400" />
-          <div>
-            <h3 className="text-sm font-medium text-white">Data interpretation</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-400">
-              Observed values represent sample recorded readings. Predicted values are
-              illustrative forecasts. They are displayed separately and must not be
-              treated as interchangeable. Live sensor and prediction integration is pending.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <section className={panel}>
-          <SectionHeading title="Observed temperature profile" subtitle="Sample recorded readings throughout the day" tag="OBSERVED" />
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={observedTemperature}>
-                <defs>
-                  <linearGradient id="observedGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#35C5D8" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#35C5D8" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#263548" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="time" stroke="#64748b" />
-                <YAxis stroke="#64748b" unit="°" />
-                <Tooltip contentStyle={{ background: '#0B1220', border: '1px solid #334155', borderRadius: 8 }} />
-                <Area type="monotone" dataKey="temperature" stroke="#35C5D8" strokeWidth={2} fill="url(#observedGradient)" />
-              </AreaChart>
-            </ResponsiveContainer>
+      {!loading && error && (
+        <section className="rounded-xl border border-red-400/20 bg-red-400/[0.05] p-5">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={19} className="mt-0.5 shrink-0 text-red-400" />
+            <div>
+              <h3 className="text-sm font-medium text-white">
+                Thermal prediction unavailable
+              </h3>
+              <p className="mt-1 text-sm text-slate-400">{error}</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-3 rounded-lg bg-[#35C5D8]/10 px-4 py-2 text-xs font-medium text-[#35C5D8] hover:bg-[#35C5D8]/20"
+              >
+                Retry
+              </button>
+            </div>
           </div>
         </section>
+      )}
 
-        <section className={panel}>
-          <SectionHeading title="Predicted temperature profile" subtitle="Illustrative future temperature forecast" tag="PREDICTED" />
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={predictedTemperature}>
-                <CartesianGrid stroke="#263548" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="time" stroke="#64748b" />
-                <YAxis stroke="#64748b" unit="°" />
-                <Tooltip contentStyle={{ background: '#0B1220', border: '1px solid #334155', borderRadius: 8 }} />
-                <Line type="monotone" dataKey="temperature" stroke="#FF8547" strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
+      {!loading && !error && thermalData && (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              title="Scenario starting temperature"
+              value={predictions.length
+                ? `${predictions[0].initial_temp_c.toFixed(1)}°C`
+                : 'N/A'}
+              subtitle="First building in the scenario"
+              icon={Thermometer}
+              tone="orange"
+            />
+
+            <MetricCard
+              title="Buildings analysed"
+              value={predictions.length.toString().padStart(2, '0')}
+              subtitle="Backend thermal predictions"
+              icon={Building2}
+            />
+
+            <MetricCard
+              title="Below-safe forecasts"
+              value={belowSafeCount.toString().padStart(2, '0')}
+              subtitle="Buildings crossing minimum safe temperature"
+              icon={AlertTriangle}
+              tone="orange"
+            />
+
+            <MetricCard
+              title="Forecast horizon"
+              value={forecastHorizon != null
+                ? `${forecastHorizon.toFixed(1)} hrs`
+                : 'N/A'}
+              subtitle={`${totalForecastPoints} forecast data points`}
+              icon={Clock3}
+            />
           </div>
-        </section>
-      </div>
 
-      <section className={panel}>
-        <SectionHeading title="Building thermal status" subtitle="Illustrative latest observed readings by building" tag="OBSERVED" />
+          <section className="rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4">
+            <div className="flex items-start gap-3">
+              <Info size={18} className="mt-0.5 shrink-0 text-amber-400" />
+              <div>
+                <h3 className="text-sm font-medium text-white">
+                  Data interpretation
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-slate-400">
+                  Scenario starting temperatures are supplied by the backend.
+                  Forecast temperatures are generated by the thermal prediction
+                  model. Live sensor measurements are not currently available
+                  through this integration, so forecasts must not be interpreted
+                  as observed readings.
+                </p>
+                <p className="mt-2 text-xs text-slate-500">
+                  Scenario: {thermalData.scenario_id} · Version: {thermalData.scenario_version} · Model: {thermalData.model}
+                </p>
+              </div>
+            </div>
+          </section>
 
-        <select
-          value={selectedBuilding}
-          onChange={(event) => setSelectedBuilding(event.target.value)}
-          className="mb-4 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-slate-300 outline-none"
-        >
-          <option value="All buildings">All buildings</option>
-          {buildings.map((building) => (
-            <option key={building.name} value={building.name}>{building.name}</option>
-          ))}
-        </select>
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <section className={panel}>
+              <SectionHeading
+                title="Live observed temperature"
+                subtitle="Sensor readings are not yet connected"
+                tag="SENSORS"
+              />
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-white/[0.08] text-xs uppercase text-slate-500">
-                <th className="px-3 py-3">Building</th>
-                <th className="px-3 py-3">Observed temperature</th>
-                <th className="px-3 py-3">Condition</th>
-                <th className="px-3 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredBuildings.map((building) => (
-                <tr key={building.name} className="border-b border-white/[0.05] last:border-0">
-                  <td className="px-3 py-4 font-medium text-white">{building.name}</td>
-                  <td className="px-3 py-4 font-semibold text-[#35C5D8]">{building.temperature}°C</td>
-                  <td className="px-3 py-4 text-slate-300">{building.condition}</td>
-                  <td className="px-3 py-4"><StatusBadge status={building.status} /></td>
-                </tr>
+              <div className="flex h-64 flex-col items-center justify-center text-center">
+                <Thermometer size={34} className="mb-3 text-slate-600" />
+                <p className="text-sm font-medium text-slate-300">
+                  No live sensor data available
+                </p>
+                <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">
+                  This chart will display measured indoor temperatures when
+                  the sensor integration becomes available.
+                </p>
+              </div>
+            </section>
+
+            <section className={panel}>
+              <SectionHeading
+                title="Predicted temperature profile"
+                subtitle="Backend-generated indoor temperature forecasts"
+                tag="PREDICTED"
+              />
+
+              <div className="mb-3 flex flex-wrap gap-2">
+                {selectedPredictions.map((building, index) => (
+                  <span
+                    key={building.building_id}
+                    className="flex items-center gap-1.5 text-xs text-slate-400"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        backgroundColor: chartColors[index % chartColors.length],
+                      }}
+                    />
+                    {building.name}
+                  </span>
+                ))}
+              </div>
+
+              <div className="h-64 w-full">
+                {chartData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData}>
+                      <CartesianGrid
+                        stroke="#263548"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis dataKey="time" stroke="#64748b" />
+                      <YAxis stroke="#64748b" unit="°C" />
+                      <Tooltip
+                        contentStyle={{
+                          background: '#0B1220',
+                          border: '1px solid #334155',
+                          borderRadius: 8,
+                        }}
+                      />
+
+                      {selectedPredictions.map((building, index) => (
+                        <Line
+                          key={building.building_id}
+                          type="monotone"
+                          dataKey={building.building_id}
+                          name={building.name}
+                          stroke={chartColors[index % chartColors.length]}
+                          strokeWidth={2}
+                          dot={false}
+                          activeDot={{ r: 4 }}
+                        />
+                      ))}
+                    </LineChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                    No forecast points available.
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <section className={panel}>
+            <SectionHeading
+              title="Building thermal status"
+              subtitle="Scenario starting temperatures and model forecast results"
+              tag="BACKEND DATA"
+            />
+
+            <select
+              value={selectedBuilding}
+              onChange={(event) => setSelectedBuilding(event.target.value)}
+              className="mb-4 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-slate-300 outline-none"
+            >
+              <option value="All buildings">All buildings</option>
+              {predictions.map((building) => (
+                <option
+                  key={building.building_id}
+                  value={building.building_id}
+                >
+                  {building.name}
+                </option>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </select>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <section className={panel}>
-          <SectionHeading title="Observed thermal improvement" subtitle="Illustrative measured before-and-after readings" tag="OBSERVED" />
-          <div className="space-y-5">
-            {observedImprovement.map((item) => {
-              const difference = item.before - item.after
-              return (
-                <div key={item.building}>
-                  <div className="mb-2 flex justify-between gap-2 text-sm">
-                    <span className="text-slate-300">{item.building}</span>
-                    <span className="text-emerald-400"><TrendingDown size={14} className="mr-1 inline" />{difference.toFixed(1)}°C</span>
-                  </div>
-                  <p className="text-xs text-slate-500">Before: {item.before}°C · After: {item.after}°C</p>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-                    <div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.min(difference / 6 * 100, 100)}%` }} />
-                  </div>
-                </div>
-              )
-            })}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[700px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-xs uppercase text-slate-500">
+                    <th className="px-3 py-3">Building</th>
+                    <th className="px-3 py-3">Starting temperature</th>
+                    <th className="px-3 py-3">Forecast final</th>
+                    <th className="px-3 py-3">Heating demand</th>
+                    <th className="px-3 py-3">Forecast status</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {selectedPredictions.map((building) => {
+                    const minimumTemperature = Math.min(
+                      ...(building.forecast || []).map(
+                        (point) => point.indoor_temp_c,
+                      ),
+                      building.initial_temp_c,
+                    )
+
+                    const elevated = minimumTemperature < building.min_safe_temp_c
+
+                    return (
+                      <tr
+                        key={building.building_id}
+                        className="border-b border-white/[0.05] last:border-0"
+                      >
+                        <td className="px-3 py-4 font-medium text-white">
+                          {building.name}
+                        </td>
+                        <td className="px-3 py-4 text-slate-300">
+                          {building.initial_temp_c.toFixed(1)}°C
+                        </td>
+                        <td className="px-3 py-4 font-semibold text-[#35C5D8]">
+                          {building.final_temp_c.toFixed(1)}°C
+                        </td>
+                        <td className="px-3 py-4 text-slate-300">
+                          {building.heating_demand_kw.toFixed(2)} kW
+                        </td>
+                        <td className="px-3 py-4">
+                          <StatusBadge
+                            status={elevated ? 'Elevated' : 'Stable'}
+                          />
+                        </td>
+                      </tr>
+                    )
+                  })}
+
+                  {selectedPredictions.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-3 py-8 text-center text-slate-500"
+                      >
+                        No building predictions available.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <section className={panel}>
+              <SectionHeading
+                title="Observed thermal improvement"
+                subtitle="Measured intervention results"
+                tag="SENSORS"
+              />
+
+              <div className="flex min-h-40 flex-col items-center justify-center text-center">
+                <Info size={27} className="mb-3 text-slate-600" />
+                <p className="text-sm text-slate-300">
+                  Observed improvement data unavailable
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-500">
+                  Before-and-after sensor measurements are required to calculate
+                  actual intervention performance.
+                </p>
+              </div>
+            </section>
+
+            <section className={panel}>
+              <SectionHeading
+                title="Predicted thermal change"
+                subtitle="Difference between scenario starting and forecast final temperatures"
+                tag="PREDICTED"
+              />
+
+              <div className="space-y-5">
+                {selectedPredictions.map((building) => {
+                  const difference =
+                    building.final_temp_c - building.initial_temp_c
+
+                  const magnitude = Math.abs(difference)
+
+                  return (
+                    <div key={building.building_id}>
+                      <div className="mb-2 flex justify-between gap-2 text-sm">
+                        <span className="text-slate-300">
+                          {building.name}
+                        </span>
+
+                        <span className="text-[#35C5D8]">
+                          {difference < 0 ? (
+                            <TrendingDown size={14} className="mr-1 inline" />
+                          ) : difference > 0 ? (
+                            <TrendingUp size={14} className="mr-1 inline" />
+                          ) : null}
+                          {difference > 0 ? '+' : ''}
+                          {difference.toFixed(1)}°C
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-500">
+                        Start: {building.initial_temp_c.toFixed(1)}°C
+                        {' · '}
+                        Forecast: {building.final_temp_c.toFixed(1)}°C
+                      </p>
+
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                        <div
+                          className="h-full rounded-full bg-[#35C5D8]"
+                          style={{
+                            width: `${Math.min(magnitude / 10 * 100, 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+
+                {selectedPredictions.length === 0 && (
+                  <p className="py-8 text-center text-sm text-slate-500">
+                    No forecast data available.
+                  </p>
+                )}
+              </div>
+            </section>
           </div>
-        </section>
 
-        <section className={panel}>
-          <SectionHeading title="Predicted thermal improvement" subtitle="Illustrative estimated intervention impact" tag="PREDICTED" />
-          <div className="space-y-5">
-            {predictedImprovement.map((item) => {
-              const difference = item.current - item.predicted
-              return (
-                <div key={item.building}>
-                  <div className="mb-2 flex justify-between gap-2 text-sm">
-                    <span className="text-slate-300">{item.building}</span>
-                    <span className="text-[#35C5D8]"><TrendingUp size={14} className="mr-1 inline" />{difference.toFixed(1)}°C estimated</span>
-                  </div>
-                  <p className="text-xs text-slate-500">Current: {item.current}°C · Forecast: {item.predicted}°C</p>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-                    <div className="h-full rounded-full bg-[#35C5D8]" style={{ width: `${Math.min(difference / 6 * 100, 100)}%` }} />
-                  </div>
+          {selectedBuildingData && (
+            <section className={panel}>
+              <SectionHeading
+                title="Selected building details"
+                subtitle={selectedBuildingData.name}
+                tag="BUILDING"
+              />
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-slate-500">Minimum safe temperature</p>
+                  <p className="mt-2 text-lg font-semibold text-white">
+                    {selectedBuildingData.min_safe_temp_c.toFixed(1)}°C
+                  </p>
                 </div>
-              )
-            })}
-          </div>
-        </section>
-      </div>
 
-      <p className="text-xs leading-5 text-slate-500">
-        All temperatures, building records, and improvement values are illustrative
-        demonstration data. They are not live sensor measurements or validated model
-        predictions. Thermal modelling and prediction APIs remain under integration.
-      </p>
+                <div>
+                  <p className="text-xs text-slate-500">Allocated heating power</p>
+                  <p className="mt-2 text-lg font-semibold text-white">
+                    {selectedBuildingData.heating_power_kw.toFixed(2)} kW
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-slate-500">Calculated heating demand</p>
+                  <p className="mt-2 text-lg font-semibold text-white">
+                    {selectedBuildingData.heating_demand_kw.toFixed(2)} kW
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          <p className="text-xs leading-5 text-slate-500">
+            Data is retrieved from the HeatWindow scenario and thermal prediction
+            APIs. Forecasts are model-generated estimates, not live measurements.
+            Actual intervention improvements require measured before-and-after data.
+          </p>
+        </>
+      )}
     </div>
   )
 }
