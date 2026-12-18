@@ -1,9 +1,19 @@
+from app.utils.logging import configure_logging
+from app.middleware.request_logging import RequestLoggingMiddleware
+
 from app.middleware.request_size import RequestSizeLimitMiddleware
 from app.config import get_settings
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 settings = get_settings()
+
+logger = configure_logging(settings.log_level)
+
+logger.info(
+    "backend_initialized",
+    extra={"environment": settings.environment},
+)
 
 app = FastAPI(
     debug=settings.debug,
@@ -61,3 +71,6 @@ app.include_router(heat_window_router)
 from app.api.risk import router as risk_router
 
 app.include_router(risk_router)
+
+
+app.add_middleware(RequestLoggingMiddleware)
