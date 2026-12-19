@@ -1,6 +1,8 @@
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.middleware.request_size import RequestSizeLimitMiddleware
 
 from app.api.scenario import router as scenario_router
 from app.api.thermal import router as thermal_router
@@ -9,19 +11,23 @@ from app.api.risk import router as risk_router
 from app.api.optimization import router as optimization_router
 
 
+settings = get_settings()
+
 app = FastAPI(
-    title="HeatWindow API",
+    debug=settings.debug,
+    title=settings.app_name,
     description="Emergency Thermal Intelligence & Resource Allocation System",
-    version="0.1.0",
+    version=settings.app_version,
 )
 
+app.add_middleware(
+    RequestSizeLimitMiddleware,
+    max_bytes=settings.max_request_size_bytes,
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
@@ -32,7 +38,7 @@ app.add_middleware(
 def root():
     return {
         "message": "Welcome to HeatWindow API",
-        "version": "0.1.0",
+        "version": settings.app_version,
     }
 
 
@@ -41,7 +47,7 @@ def health_check():
     return {
         "status": "healthy",
         "service": "HeatWindow Backend",
-        "version": "0.1.0",
+        "version": settings.app_version,
     }
 
 
