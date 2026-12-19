@@ -8,122 +8,36 @@ import {
   Zap,
   Thermometer,
   RefreshCw,
+  CalendarClock,
+  ClipboardList,
+  Info,
 } from 'lucide-react'
-import {
-  BarChart,
-  Bar,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { getScenario } from '../services/api'
-
-const workloadData = [
-  { day: 'MON', planned: 12, completed: 9 },
-  { day: 'TUE', planned: 16, completed: 13 },
-  { day: 'WED', planned: 14, completed: 11 },
-  { day: 'THU', planned: 18, completed: 15 },
-  { day: 'FRI', planned: 15, completed: 12 },
-  { day: 'SAT', planned: 10, completed: 8 },
-  { day: 'SUN', planned: 8, completed: 6 },
-]
-
-const interventionWindows = [
-  {
-    id: 'HW-001',
-    building: 'North Residential Block',
-    task: 'Thermal insulation',
-    start: '09:00',
-    duration: '3.5 h',
-    risk: 'Elevated',
-    status: 'Scheduled',
-  },
-  {
-    id: 'HW-002',
-    building: 'Engineering Building',
-    task: 'Window sealing',
-    start: '10:30',
-    duration: '2 h',
-    risk: 'Nominal',
-    status: 'In progress',
-  },
-  {
-    id: 'HW-003',
-    building: 'Central Library',
-    task: 'Roof insulation',
-    start: '13:00',
-    duration: '4 h',
-    risk: 'Critical',
-    status: 'Pending',
-  },
-  {
-    id: 'HW-004',
-    building: 'Administrative Block',
-    task: 'Heating system inspection',
-    start: '14:30',
-    duration: '1.5 h',
-    risk: 'Nominal',
-    status: 'Scheduled',
-  },
-]
 
 function MetricCard({ metric }) {
   const Icon = metric.icon
 
   return (
     <div className="panel p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold tracking-wider text-slate-400">
-          {metric.label}
-        </p>
-        <Icon size={19} style={{ color: metric.accent }} />
-      </div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium tracking-wider text-slate-400">
+            {metric.label}
+          </p>
+          <p className="mt-3 text-3xl font-semibold text-slate-100">
+            {metric.value}
+          </p>
+          <p className="mt-2 text-xs text-slate-500">{metric.detail}</p>
+        </div>
 
-      <div className="mt-5">
-        <p className="text-3xl font-semibold tracking-tight text-slate-100">
-          {metric.value}
-        </p>
-        <p className="mt-2 text-xs text-slate-500">{metric.detail}</p>
+        <div
+          className="rounded-lg p-3"
+          style={{ backgroundColor: `${metric.accent}15`, color: metric.accent }}
+        >
+          <Icon size={21} />
+        </div>
       </div>
     </div>
-  )
-}
-
-function RiskBadge({ risk }) {
-  const styles = {
-    Critical: 'border-red-500/30 bg-red-500/10 text-red-400',
-    Elevated: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
-    Nominal: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-  }
-
-  return (
-    <span
-      className={`inline-flex rounded border px-2 py-1 text-xs ${
-        styles[risk] || styles.Nominal
-      }`}
-    >
-      {risk}
-    </span>
-  )
-}
-
-function StatusBadge({ status }) {
-  const styles = {
-    Scheduled: 'bg-slate-500/10 text-slate-300',
-    'In progress': 'bg-cyan-500/10 text-cyan-400',
-    Pending: 'bg-amber-500/10 text-amber-400',
-  }
-
-  return (
-    <span
-      className={`rounded px-2 py-1 text-xs ${
-        styles[status] || 'bg-slate-500/10 text-slate-300'
-      }`}
-    >
-      {status}
-    </span>
   )
 }
 
@@ -192,7 +106,7 @@ function Dashboard() {
   const weather = scenario?.weather || []
 
   const vulnerableOccupants = buildings.reduce(
-    (total, building) => total + building.vulnerable_occupants,
+    (total, building) => total + (building.vulnerable_occupants || 0),
     0,
   )
 
@@ -203,6 +117,15 @@ function Dashboard() {
   const buildingsBelowSafeTemperature = buildings.filter(
     (building) => building.indoor_temp_c < building.min_safe_temp_c,
   ).length
+
+  const buildingsWithinSafeTemperature =
+    buildings.length - buildingsBelowSafeTemperature
+
+  const safeTemperaturePercentage = buildings.length > 0
+    ? Math.round(
+        (buildingsWithinSafeTemperature / buildings.length) * 100,
+      )
+    : 0
 
   const metrics = [
     {
@@ -227,9 +150,9 @@ function Dashboard() {
       accent: '#35B779',
     },
     {
-      label: 'BUILDINGS BELOW SAFE TEMP.',
+      label: 'CURRENTLY BELOW SAFE TEMP.',
       value: loading ? '—' : buildingsBelowSafeTemperature,
-      detail: 'Indoor temperature below minimum threshold',
+      detail: 'Current scenario indoor temperature',
       icon: AlertTriangle,
       accent: '#F05252',
     },
@@ -248,7 +171,7 @@ function Dashboard() {
           </h2>
 
           <p className="mt-1 text-sm text-slate-400">
-            Monitor thermal interventions, resources and operational risks.
+            Monitor thermal conditions, vulnerable occupants, resources and operational risks.
           </p>
         </div>
 
@@ -330,7 +253,7 @@ function Dashboard() {
                 <p className="mt-1 text-xl font-semibold text-slate-100">
                   {buildings
                     .reduce(
-                      (total, building) => total + building.occupants,
+                      (total, building) => total + (building.occupants || 0),
                       0,
                     )
                     .toLocaleString()}
@@ -338,7 +261,7 @@ function Dashboard() {
               </div>
 
               <div className="rounded border border-slate-700 bg-slate-900/50 px-4 py-3">
-                <p className="text-xs text-slate-500">Weather forecast</p>
+                <p className="text-xs text-slate-500">Outdoor temperature</p>
                 <p className="mt-1 text-xl font-semibold text-slate-100">
                   {weather.length > 0
                     ? `${weather[0].outdoor_temp_c}°C`
@@ -353,78 +276,28 @@ function Dashboard() {
 
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="panel p-5 xl:col-span-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <ClipboardList size={20} className="text-cyan-400" />
             <div>
               <h3 className="font-semibold text-slate-100">
-                Weekly Task Workload
+                Task Workload
               </h3>
               <p className="mt-1 text-xs text-slate-500">
-                Illustrative planned versus completed tasks
+                Planned and completed task statistics
               </p>
-            </div>
-
-            <div className="flex gap-4 text-xs text-slate-400">
-              <span className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-sm bg-orange-400" />
-                Planned
-              </span>
-
-              <span className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-sm bg-cyan-400" />
-                Completed
-              </span>
             </div>
           </div>
 
-          <div className="mt-6 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={workloadData} barGap={5}>
-                <CartesianGrid
-                  stroke="#26364A"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="day"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#94A3B8', fontSize: 11 }}
-                  dy={10}
-                />
-
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#64748B', fontSize: 11 }}
-                  width={28}
-                />
-
-                <Tooltip
-                  contentStyle={{
-                    background: '#131E2D',
-                    border: '1px solid #26364A',
-                    borderRadius: '6px',
-                    color: '#F1F5F9',
-                    fontSize: '12px',
-                  }}
-                />
-
-                <Bar
-                  dataKey="planned"
-                  name="Planned"
-                  fill="#FF8547"
-                  radius={[3, 3, 0, 0]}
-                />
-
-                <Bar
-                  dataKey="completed"
-                  name="Completed"
-                  fill="#35C5D8"
-                  radius={[3, 3, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="mt-8 flex min-h-48 flex-col items-center justify-center rounded-lg border border-dashed border-slate-700 bg-slate-900/30 px-6 py-8 text-center">
+            <Info size={25} className="text-slate-500" />
+            <p className="mt-4 text-sm font-medium text-slate-300">
+              Task workload data unavailable
+            </p>
+            <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">
+              Planned and completed task records are not currently exposed by
+              the connected backend APIs. Workload metrics will appear here
+              when an operational task data source is available.
+            </p>
           </div>
         </div>
 
@@ -437,26 +310,24 @@ function Dashboard() {
           </div>
 
           <div className="mt-6 space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <CheckCircle2 size={18} className="text-emerald-400" />
                 <span className="text-sm text-slate-300">
-                  Within safe temperature
+                  Currently within safe temperature
                 </span>
               </div>
 
               <span className="text-sm font-semibold text-slate-100">
-                {loading
-                  ? '—'
-                  : buildings.length - buildingsBelowSafeTemperature}
+                {loading ? '—' : buildingsWithinSafeTemperature}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <AlertTriangle size={18} className="text-red-400" />
                 <span className="text-sm text-slate-300">
-                  Below safe temperature
+                  Currently below safe temperature
                 </span>
               </div>
 
@@ -465,7 +336,7 @@ function Dashboard() {
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Users size={18} className="text-cyan-400" />
                 <span className="text-sm text-slate-300">
@@ -474,28 +345,20 @@ function Dashboard() {
               </div>
 
               <span className="text-sm font-semibold text-slate-100">
-                {loading ? '—' : vulnerableOccupants}
+                {loading ? '—' : vulnerableOccupants.toLocaleString()}
               </span>
             </div>
 
             <div className="border-t border-slate-700 pt-5">
               <p className="text-xs text-slate-500">
-                Building temperature status
+                Current building temperature status
               </p>
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-700">
                 <div
                   className="h-full rounded-full bg-cyan-400 transition-all"
                   style={{
-                    width:
-                      buildings.length > 0
-                        ? `${
-                            ((buildings.length -
-                              buildingsBelowSafeTemperature) /
-                              buildings.length) *
-                            100
-                          }%`
-                        : '0%',
+                    width: loading ? '0%' : `${safeTemperaturePercentage}%`,
                   }}
                 />
               </div>
@@ -504,27 +367,27 @@ function Dashboard() {
                 <span className="text-slate-400">
                   {loading
                     ? 'Loading...'
-                    : `${buildings.length - buildingsBelowSafeTemperature} of ${buildings.length} buildings`}
+                    : `${buildingsWithinSafeTemperature} of ${buildings.length} buildings`}
                 </span>
 
                 <span className="font-semibold text-cyan-400">
                   {loading || buildings.length === 0
                     ? '—'
-                    : `${Math.round(
-                        ((buildings.length -
-                          buildingsBelowSafeTemperature) /
-                          buildings.length) *
-                          100,
-                      )}%`}
+                    : `${safeTemperaturePercentage}%`}
                 </span>
               </div>
             </div>
           </div>
 
           <div className="mt-6 flex items-center gap-2 border-t border-slate-700 pt-4 text-xs text-slate-500">
-            <span>Calculated from backend building data</span>
+            <span>Calculated from current backend scenario building data</span>
             <ArrowUpRight size={14} />
           </div>
+
+          <p className="mt-3 text-xs leading-5 text-slate-500">
+            This is the current scenario snapshot. Forecast-based below-safe
+            assessments are available separately in Thermal Intelligence.
+          </p>
         </div>
       </section>
 
@@ -536,63 +399,25 @@ function Dashboard() {
             </h3>
 
             <p className="mt-1 text-xs text-slate-500">
-              Example schedule for the demonstration scenario
+              Scheduled intervention records
             </p>
           </div>
 
           <span className="text-xs text-slate-400">
-            {interventionWindows.length} illustrative entries
+            No live schedule connected
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-slate-900/40 text-xs text-slate-500">
-              <tr>
-                <th className="px-5 py-3 font-medium">WINDOW ID</th>
-                <th className="px-5 py-3 font-medium">BUILDING</th>
-                <th className="px-5 py-3 font-medium">INTERVENTION</th>
-                <th className="px-5 py-3 font-medium">START</th>
-                <th className="px-5 py-3 font-medium">DURATION</th>
-                <th className="px-5 py-3 font-medium">RISK</th>
-                <th className="px-5 py-3 font-medium">STATUS</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-800">
-              {interventionWindows.map((window) => (
-                <tr key={window.id} className="hover:bg-slate-800/30">
-                  <td className="px-5 py-4 font-mono text-xs text-cyan-400">
-                    {window.id}
-                  </td>
-
-                  <td className="px-5 py-4 text-slate-200">
-                    {window.building}
-                  </td>
-
-                  <td className="px-5 py-4 text-slate-400">
-                    {window.task}
-                  </td>
-
-                  <td className="px-5 py-4 font-mono text-xs text-slate-300">
-                    {window.start}
-                  </td>
-
-                  <td className="px-5 py-4 text-slate-400">
-                    {window.duration}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <RiskBadge risk={window.risk} />
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <StatusBadge status={window.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex min-h-40 flex-col items-center justify-center px-6 py-8 text-center">
+          <CalendarClock size={26} className="text-slate-500" />
+          <p className="mt-4 text-sm font-medium text-slate-300">
+            No scheduled intervention records available
+          </p>
+          <p className="mt-2 max-w-lg text-xs leading-5 text-slate-500">
+            The current backend provides heat-window calculations, but does
+            not expose a persisted intervention schedule. Upcoming windows
+            cannot be displayed until a scheduling data source is connected.
+          </p>
         </div>
       </section>
     </div>
