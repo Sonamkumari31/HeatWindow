@@ -1,98 +1,78 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   SlidersHorizontal,
   Play,
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
-  Clock3,
-  Users,
-  Target,
-  ArrowRight,
+  Zap,
+  Building2,
+  Thermometer,
+  Activity,
 } from 'lucide-react'
-
-const initialTasks = [
-  {
-    id: 'TSK-001',
-    name: 'Thermal insulation',
-    building: 'North Residential Block',
-    duration: 3.5,
-    priority: 'High',
-    crew: 'Crew Alpha',
-    start: '09:00',
-  },
-  {
-    id: 'TSK-002',
-    name: 'Window sealing',
-    building: 'Engineering Building',
-    duration: 2,
-    priority: 'Medium',
-    crew: 'Crew Beta',
-    start: '10:30',
-  },
-  {
-    id: 'TSK-003',
-    name: 'Roof insulation',
-    building: 'Central Library',
-    duration: 4,
-    priority: 'Critical',
-    crew: 'Unassigned',
-    start: '13:00',
-  },
-  {
-    id: 'TSK-004',
-    name: 'Heating system inspection',
-    building: 'Administrative Block',
-    duration: 1.5,
-    priority: 'Low',
-    crew: 'Crew Gamma',
-    start: '14:30',
-  },
-]
-
-const priorityStyles = {
-  Critical: 'border-red-500/30 bg-red-500/10 text-red-400',
-  High: 'border-orange-500/30 bg-orange-500/10 text-orange-400',
-  Medium: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
-  Low: 'border-slate-600 bg-slate-700/30 text-slate-300',
-}
+import { getScenario, optimizeAllocation } from '../services/api'
 
 function Optimization() {
-  const [tasks, setTasks] = useState(initialTasks)
-  const [objective, setObjective] = useState('balanced')
-  const [maxHours, setMaxHours] = useState('8')
+  const [scenario, setScenario] = useState(null)
   const [result, setResult] = useState(null)
+  const [loadingScenario, setLoadingScenario] = useState(true)
+  const [optimizing, setOptimizing] = useState(false)
+  const [error, setError] = useState('')
 
-  function runDemo() {
-    const unassigned = tasks.filter(
-      (task) => task.crew === 'Unassigned',
-    ).length
-
-    setResult({
-      unassigned,
-      total: tasks.length,
-      assigned: tasks.length - unassigned,
-      hours: tasks.reduce((sum, task) => sum + task.duration, 0),
-      objective,
-    })
-  }
-
-  function resetDemo() {
-    setTasks(initialTasks)
-    setObjective('balanced')
-    setMaxHours('8')
+  async function loadScenario() {
+    setLoadingScenario(true)
+    setError('')
     setResult(null)
+    setScenario(null)
+
+    try {
+      const data = await getScenario()
+      setScenario(data)
+    } catch (err) {
+      setError(err.message || 'Unable to load scenario.')
+    } finally {
+      setLoadingScenario(false)
+    }
   }
 
-  function updateCrew(taskId, crew) {
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === taskId ? { ...task, crew } : task,
-      ),
-    )
+  useEffect(() => {
+    loadScenario()
+  }, [])
+
+  async function runOptimization() {
+    if (!scenario) return
+
+    setOptimizing(true)
+    setError('')
     setResult(null)
+
+    try {
+      const data = await optimizeAllocation(scenario)
+      setResult(data)
+    } catch (err) {
+      setError(err.message || 'Optimization failed.')
+    } finally {
+      setOptimizing(false)
+    }
   }
+
+  function resetResults() {
+    setResult(null)
+    setError('')
+  }
+
+  const buildings = result?.building_results || []
+
+  const optimizationStatus = optimizing
+    ? 'Running'
+    : error
+      ? 'Failed'
+      : result
+        ? 'Completed'
+        : loadingScenario
+          ? 'Loading'
+          : 'Ready'
 
   return (
     <div className="space-y-6">
@@ -105,116 +85,116 @@ function Optimization() {
             Optimization & Allocation
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Configure allocation objectives and inspect task-resource assignments.
+            Backend-driven heating capacity optimization across registered buildings.
           </p>
         </div>
 
-        <span className="rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-          UI DEMONSTRATION ONLY
+        <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+          BACKEND INTEGRATION
         </span>
       </section>
 
+      {error && (
+        <div className="rounded border border-red-500/30 bg-red-500/10 p-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-red-300">
+            <AlertTriangle size={17} />
+            Operation failed
+          </div>
+          <p className="mt-2 text-sm text-red-200">{error}</p>
+          <button
+            onClick={loadScenario}
+            disabled={loadingScenario || optimizing}
+            className="mt-3 rounded border border-red-400/30 px-3 py-2 text-xs text-red-200 hover:bg-red-500/10 disabled:opacity-50"
+          >
+            Reload scenario
+          </button>
+        </div>
+      )}
+
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Metric
-          label="TOTAL TASKS"
-          value={tasks.length}
-          icon={Target}
+          label="REGISTERED BUILDINGS"
+          value={scenario?.buildings?.length ?? '—'}
+          icon={Building2}
           color="text-cyan-400"
         />
+
         <Metric
-          label="ASSIGNED TASKS"
-          value={tasks.filter((task) => task.crew !== 'Unassigned').length}
+          label="SCENARIO"
+          value={scenario ? scenario.scenario_id : loadingScenario ? 'Loading' : 'Unavailable'}
+          icon={Activity}
+          color="text-orange-400"
+          compact
+        />
+
+        <Metric
+          label="OPTIMIZATION STATUS"
+          value={optimizationStatus}
           icon={CheckCircle2}
           color="text-emerald-400"
-        />
-        <Metric
-          label="UNASSIGNED TASKS"
-          value={tasks.filter((task) => task.crew === 'Unassigned').length}
-          icon={AlertTriangle}
-          color="text-amber-400"
+          compact
         />
       </section>
 
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <div className="panel p-5 xl:col-span-1">
+        <div className="panel p-5">
           <div className="flex items-center gap-2">
             <SlidersHorizontal size={18} className="text-orange-400" />
             <h3 className="font-semibold text-slate-100">
-              Optimization Configuration
+              Optimization Control
             </h3>
           </div>
 
           <p className="mt-2 text-xs leading-5 text-slate-500">
-            Set the intended objective and illustrative resource constraint.
+            Execute the backend allocation engine using the currently loaded scenario and its building and resource constraints.
           </p>
 
-          <div className="mt-6 space-y-5">
-            <div>
-              <label className="mb-2 block text-xs font-medium text-slate-400">
-                OPTIMIZATION OBJECTIVE
-              </label>
-              <select
-                value={objective}
-                onChange={(event) => {
-                  setObjective(event.target.value)
-                  setResult(null)
-                }}
-                className="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-orange-400"
-              >
-                <option value="balanced">Balanced allocation</option>
-                <option value="thermal">Maximize thermal improvement</option>
-                <option value="risk">Minimize operational risk</option>
-                <option value="completion">Minimize completion time</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-xs font-medium text-slate-400">
-                MAXIMUM CREW HOURS
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="24"
-                value={maxHours}
-                onChange={(event) => {
-                  setMaxHours(event.target.value)
-                  setResult(null)
-                }}
-                className="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-orange-400"
-              />
-              <p className="mt-2 text-xs text-slate-500">
-                Illustrative daily capacity constraint.
+          <div className="mt-6 space-y-4">
+            <div className="rounded border border-slate-700 bg-slate-900/50 p-3">
+              <p className="text-xs font-medium text-slate-400">
+                ALLOCATION METHOD
+              </p>
+              <p className="mt-2 text-sm text-slate-200">
+                Priority-based heating allocation
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Uses the backend optimization engine.
               </p>
             </div>
 
             <div className="rounded border border-slate-700 bg-slate-900/50 p-3">
               <div className="flex items-center gap-2 text-xs text-slate-300">
-                <Users size={15} className="text-cyan-400" />
-                Resource allocation
+                <Zap size={15} className="text-cyan-400" />
+                Resource constraints
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500">
-                Crew assignments can be changed in the task table. Actual
-                availability and capacity validation will be handled by the
-                optimization backend.
+                Allocation is calculated against available heater capacity and estimated building heating demand.
               </p>
             </div>
 
             <button
-              onClick={runDemo}
-              className="flex w-full items-center justify-center gap-2 rounded bg-orange-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-400"
+              onClick={runOptimization}
+              disabled={!scenario || loadingScenario || optimizing}
+              className="flex w-full items-center justify-center gap-2 rounded bg-orange-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Play size={16} />
-              Run UI Demonstration
+              {optimizing ? 'Optimizing...' : 'Run Optimization'}
             </button>
 
             <button
-              onClick={resetDemo}
-              className="flex w-full items-center justify-center gap-2 rounded border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800"
+              onClick={resetResults}
+              disabled={!result && !error}
+              className="flex w-full items-center justify-center gap-2 rounded border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw size={15} />
-              Reset demonstration
+              Reset Results
             </button>
+
+            {loadingScenario && (
+              <p className="text-xs text-slate-400">
+                Loading scenario from backend...
+              </p>
+            )}
           </div>
         </div>
 
@@ -223,134 +203,193 @@ function Optimization() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-slate-100">
-                  Allocation Workspace
+                  Allocation Results
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Editable demonstration assignments
+                  Actual output returned by the optimization API
                 </p>
               </div>
+
               <span className="text-xs text-slate-500">
-                {tasks.length} tasks
+                {result ? `${buildings.length} buildings evaluated` : 'Awaiting execution'}
               </span>
             </div>
 
-            <div className="mt-5 space-y-3">
-              {tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="rounded border border-slate-700 bg-slate-900/40 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium text-slate-200">
-                        {task.name}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {task.id} · {task.building}
-                      </p>
-                    </div>
+            {!result && (
+              <div className="mt-5 rounded border border-dashed border-slate-700 bg-slate-900/30 p-8 text-center">
+                <Zap size={26} className="mx-auto text-slate-500" />
+                <p className="mt-3 text-sm text-slate-300">
+                  No optimization results yet
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Run the optimization engine to calculate heating allocations.
+                </p>
+              </div>
+            )}
 
-                    <span
-                      className={`rounded border px-2 py-1 text-xs ${priorityStyles[task.priority]}`}
-                    >
-                      {task.priority}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-4 text-xs text-slate-400">
-                      <span className="flex items-center gap-1.5">
-                        <Clock3 size={14} />
-                        {task.duration} h
-                      </span>
-                      <span>Start: {task.start}</span>
-                    </div>
-
-                    <select
-                      value={task.crew}
-                      onChange={(event) =>
-                        updateCrew(task.id, event.target.value)
-                      }
-                      className="rounded border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 outline-none focus:border-orange-400"
-                    >
-                      <option value="Unassigned">Unassigned</option>
-                      <option value="Crew Alpha">Crew Alpha</option>
-                      <option value="Crew Beta">Crew Beta</option>
-                      <option value="Crew Gamma">Crew Gamma</option>
-                    </select>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {result && (
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <ResultValue
+                  label="TOTAL HEATING DEMAND"
+                  value={`${Number(result.total_demand_kw).toFixed(2)} kW`}
+                />
+                <ResultValue
+                  label="TOTAL ALLOCATED"
+                  value={`${Number(result.total_allocated_kw).toFixed(2)} kW`}
+                />
+                <ResultValue
+                  label="AVAILABLE HEATER CAPACITY"
+                  value={`${Number(result.available_heater_capacity_kw).toFixed(2)} kW`}
+                />
+                <ResultValue
+                  label="UNMET DEMAND"
+                  value={`${Number(result.unmet_demand_kw).toFixed(2)} kW`}
+                />
+              </div>
+            )}
           </div>
 
           {result && (
             <div className="panel p-5">
               <div className="flex items-center gap-2">
-                <CheckCircle2 size={18} className="text-cyan-400" />
+                <CheckCircle2 size={18} className="text-emerald-400" />
                 <h3 className="font-semibold text-slate-100">
-                  Demonstration Summary
+                  Optimization Summary
                 </h3>
               </div>
 
-              <p className="mt-2 text-xs leading-5 text-slate-500">
-                This is a local UI summary of the current assignments. No
-                optimization algorithm has been executed.
+              <p className="mt-2 text-xs text-slate-500">
+                Scenario ID: {result.scenario_id}
               </p>
 
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <ResultValue label="TASKS" value={result.total} />
-                <ResultValue label="ASSIGNED" value={result.assigned} />
-                <ResultValue label="UNASSIGNED" value={result.unassigned} />
-                <ResultValue
-                  label="TOTAL DURATION"
-                  value={`${result.hours.toFixed(1)} h`}
-                />
-              </div>
+              <div className="mt-4 rounded border border-slate-700 bg-slate-900/40 p-3">
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>Heating demand served</span>
+                  <span>
+                    {Number(result.total_demand_kw) > 0
+                      ? `${((result.total_allocated_kw / result.total_demand_kw) * 100).toFixed(1)}%`
+                      : '—'}
+                  </span>
+                </div>
 
-              <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-                <ArrowRight size={14} />
-                Selected objective: {result.objective}
-              </div>
-
-              <div className="mt-2 text-xs text-slate-500">
-                Configured maximum crew hours: {maxHours || 'Not specified'}
+                <div className="mt-2 h-2 overflow-hidden rounded bg-slate-700">
+                  <div
+                    className="h-full rounded bg-emerald-400"
+                    style={{
+                      width: `${Number(result.total_demand_kw) > 0
+                        ? Math.min(100, (result.total_allocated_kw / result.total_demand_kw) * 100)
+                        : 0}%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}
         </div>
       </section>
 
+      {result && (
+        <section className="panel p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold text-slate-100">
+                Building-Level Allocation
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Priority, demand, allocation and risk returned by the backend.
+              </p>
+            </div>
+
+            <span className="text-xs text-slate-500">
+              {buildings.length} records
+            </span>
+          </div>
+
+          <div className="mt-5 space-y-3">
+            {buildings.map((building) => (
+              <div
+                key={building.building_id}
+                className="rounded border border-slate-700 bg-slate-900/40 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-slate-200">
+                      {building.building_name}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {building.building_id} · Priority rank #{building.priority_rank}
+                    </p>
+                  </div>
+
+                  <span className={`rounded border px-2 py-1 text-xs ${
+                    building.risk_level === 'critical'
+                      ? 'border-red-500/30 bg-red-500/10 text-red-400'
+                      : building.risk_level === 'high'
+                        ? 'border-orange-500/30 bg-orange-500/10 text-orange-400'
+                        : 'border-slate-600 bg-slate-700/30 text-slate-300'
+                  }`}>
+                    {String(building.risk_level).toUpperCase()}
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <SmallValue
+                    label="PRIORITY SCORE"
+                    value={Number(building.priority_score).toFixed(1)}
+                  />
+                  <SmallValue
+                    label="ESTIMATED DEMAND"
+                    value={`${Number(building.estimated_demand_kw).toFixed(2)} kW`}
+                  />
+                  <SmallValue
+                    label="ALLOCATED POWER"
+                    value={`${Number(building.allocated_power_kw).toFixed(2)} kW`}
+                  />
+                  <SmallValue
+                    label="UNMET DEMAND"
+                    value={`${Number(building.unmet_demand_kw).toFixed(2)} kW`}
+                  />
+                </div>
+
+                {building.immediate_action_required && (
+                  <div className="mt-3 flex items-center gap-2 text-xs text-amber-400">
+                    <AlertTriangle size={14} />
+                    Immediate action required
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="panel p-5">
         <div className="flex items-center gap-2">
-          <AlertTriangle size={18} className="text-amber-400" />
+          <Thermometer size={18} className="text-cyan-400" />
           <h3 className="font-semibold text-slate-100">
-            Backend integration pending
+            Engine Scope
           </h3>
         </div>
         <p className="mt-3 text-sm leading-6 text-slate-400">
-          The production optimization engine will need to evaluate thermal
-          improvement, task priority, completion time, schedule stability,
-          resource capacity and risk coverage. Predicted thermal improvement
-          must remain distinct from observed thermal improvement. This page
-          currently demonstrates only the interface and local assignment
-          editing; it does not produce an optimized schedule.
+          This interface reports heating demand and power allocation produced by the backend optimization engine. Allocation results are not measurements of actual indoor temperature improvement. Thermal prediction and operational risk assessment remain separate system outputs.
         </p>
       </section>
     </div>
   )
 }
 
-function Metric({ label, value, icon: Icon, color }) {
+function Metric({ label, value, icon: Icon, color, compact = false }) {
   return (
     <div className="panel p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold tracking-wider text-slate-400">
           {label}
         </p>
         <Icon size={18} className={color} />
       </div>
-      <p className="mt-4 text-3xl font-semibold text-slate-100">{value}</p>
+      <p className={`mt-4 font-semibold text-slate-100 ${compact ? 'break-all text-lg' : 'text-3xl'}`}>
+        {value}
+      </p>
     </div>
   )
 }
@@ -360,6 +399,15 @@ function ResultValue({ label, value }) {
     <div className="rounded bg-slate-900/60 p-3">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="mt-2 text-xl font-semibold text-slate-100">{value}</p>
+    </div>
+  )
+}
+
+function SmallValue({ label, value }) {
+  return (
+    <div className="rounded bg-slate-900/60 p-3">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-2 text-sm font-semibold text-slate-200">{value}</p>
     </div>
   )
 }

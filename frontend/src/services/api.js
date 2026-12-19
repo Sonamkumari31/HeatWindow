@@ -70,3 +70,25 @@ export async function calculateRisk(scenario, heatingAllocations = {}) {
 
   return response.json()
 }
+export async function optimizeAllocation(scenario) {
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/optimization/optimize`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ scenario }),
+    })
+  } catch {
+    throw new Error('Cannot connect to the optimization API.')
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(error.detail || `Optimization API failed: ${response.status}`)
+  }
+
+  return response.json()
+}
