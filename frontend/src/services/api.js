@@ -45,3 +45,28 @@ export async function predictThermal(scenario, heatingAllocations = {}) {
 
   return response.json()
 }
+export async function calculateRisk(scenario, heatingAllocations = {}) {
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/risk/calculate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        scenario,
+        heating_allocations_kw: heatingAllocations,
+      }),
+    })
+  } catch {
+    throw new Error('Cannot connect to the risk assessment API.')
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(error.detail || `Risk API failed: ${response.status}`)
+  }
+
+  return response.json()
+}
