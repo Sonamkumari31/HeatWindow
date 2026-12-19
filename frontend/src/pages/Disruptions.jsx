@@ -79,12 +79,13 @@ const crews = [
 const number = (value, digits = 2) =>
   value !== null &&
   value !== undefined &&
+  String(value).trim() !== '' &&
   Number.isFinite(Number(value))
     ? Number(value).toFixed(digits)
     : '—'
 
 const signed = (value, digits = 2) => {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined || String(value).trim() === '') return '—'
 
   const parsed = Number(value)
 
@@ -408,9 +409,11 @@ function Disruptions() {
                     </label>
                     <select
                       value={resourceId}
-                      onChange={(event) =>
+                      onChange={(event) => {
                         setResourceId(event.target.value)
-                      }
+                        setSimulation(null)
+                        setSimulationError('')
+                      }}
                       className="w-full rounded border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-slate-200 outline-none focus:border-orange-400"
                     >
                       {heaters.length === 0 && (
@@ -440,9 +443,11 @@ function Disruptions() {
                     </label>
                     <select
                       value={reduction}
-                      onChange={(event) =>
+                      onChange={(event) => {
                         setReduction(event.target.value)
-                      }
+                        setSimulation(null)
+                        setSimulationError('')
+                      }}
                       className="w-full rounded border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-slate-200 outline-none focus:border-orange-400"
                     >
                       <option value="0.25">25% reduction</option>
@@ -465,9 +470,11 @@ function Disruptions() {
                         max="50"
                         step="0.5"
                         value={temperatureDrop}
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setTemperatureDrop(event.target.value)
-                        }
+                          setSimulation(null)
+                          setSimulationError('')
+                        }}
                         className="w-full rounded border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-slate-200 outline-none focus:border-orange-400"
                       />
                     </div>
@@ -484,9 +491,11 @@ function Disruptions() {
                           (scenario.weather?.length || 1) - 1,
                         )}
                         value={startStep}
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setStartStep(event.target.value)
-                        }
+                          setSimulation(null)
+                          setSimulationError('')
+                        }}
                         className="w-full rounded border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-slate-200 outline-none focus:border-orange-400"
                       />
                       <p className="mt-1 text-xs text-slate-500">
@@ -729,7 +738,14 @@ function Disruptions() {
                           </tr>
                         )
                       })}
-                    </tbody>
+                      {(simulation.reallocation || []).length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-6 text-center text-sm text-slate-400">
+ No building reallocation records were returned for this simulation.
+ </td>
+ </tr>
+ )}
+ </tbody>
                   </table>
                 </div>
               </div>
