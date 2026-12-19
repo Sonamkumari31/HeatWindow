@@ -12,6 +12,7 @@ from app.api.risk import router as risk_router
 from app.api.optimization import router as optimization_router
 from app.api.disruption import router as disruption_router
 from app.api.scheduling import router as scheduling_router
+from app.api.incidents import router as incidents_router
 
 
 settings = get_settings()
@@ -32,7 +33,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["*"],
 )
 
@@ -61,3 +62,4 @@ app.include_router(risk_router)
 app.include_router(optimization_router)
 app.include_router(disruption_router)
 app.include_router(scheduling_router)
+app.include_router(incidents_router)

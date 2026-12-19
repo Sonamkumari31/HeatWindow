@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Activity,
@@ -8,46 +8,15 @@ import {
   Search,
   ShieldAlert,
   X,
+  RefreshCw,
 } from 'lucide-react'
 
-const initialIncidents = [
-  {
-    id: 'INC-2026-001',
-    title: 'Thermal threshold exceeded',
-    building: 'North Residential Block',
-    severity: 'Critical',
-    status: 'Open',
-    category: 'Temperature Alert',
-    reportedBy: 'System Monitor',
-    date: '2026-12-18',
-    description:
-      'Observed temperature has exceeded the configured operational threshold. Immediate inspection is recommended.',
-  },
-  {
-    id: 'INC-2026-002',
-    title: 'Intervention window missed',
-    building: 'Engineering Building',
-    severity: 'High',
-    status: 'Investigating',
-    category: 'Scheduling',
-    reportedBy: 'Operations Team',
-    date: '2026-12-17',
-    description:
-      'The planned intervention was not completed within its assigned window. The schedule requires review.',
-  },
-  {
-    id: 'INC-2026-003',
-    title: 'Crew availability conflict',
-    building: 'Central Library',
-    severity: 'Medium',
-    status: 'Resolved',
-    category: 'Resource Conflict',
-    reportedBy: 'Planning Team',
-    date: '2026-12-16',
-    description:
-      'A crew scheduling conflict affected the original intervention plan. The assignment was updated.',
-  },
-]
+import {
+  getScenario,
+  getIncidents,
+  createIncident as createIncidentApi,
+  updateIncidentStatus as updateIncidentStatusApi,
+} from '../services/api'
 
 const severityStyles = {
   Critical: 'border-red-500/20 bg-red-500/10 text-red-400',
@@ -65,6 +34,29 @@ const statusStyles = {
 
 const inputClass =
   'w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2.5 text-sm text-slate-200 outline-none transition focus:border-orange-400'
+
+const emptyForm = {
+  title: '',
+  building_id: '',
+  severity: 'Medium',
+  category: 'Operational',
+  description: '',
+}
+
+function toFrontendIncident(incident) {
+  return {
+    id: incident.id,
+    title: incident.title,
+    building: incident.building,
+    buildingId: incident.building_id,
+    severity: incident.severity,
+    status: incident.status,
+    category: incident.category,
+    reportedBy: incident.reported_by,
+    date: incident.date,
+    description: incident.description || '',
+  }
+}
 
 function MetricCard({ label, value, description, icon: Icon, color }) {
   return (
@@ -108,20 +100,45 @@ function Modal({ title, onClose, children }) {
 }
 
 function IncidentCenter() {
-  const [incidents, setIncidents] = useState(initialIncidents)
+  const [incidents, setIncidents] = useState([])
+  const [buildings, setBuildings] = useState([])
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [statusUpdating, setStatusUpdating] = useState(false)
+  const [actionError, setActionError] = useState('')
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [severityFilter, setSeverityFilter] = useState('All')
   const [selectedIncident, setSelectedIncident] = useState(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
 
-  const [form, setForm] = useState({
-    title: '',
-    building: '',
-    severity: 'Medium',
-    category: 'Operational',
-    description: '',
-  })
+  const [form, setForm] = useState(emptyForm)
+
+  async function loadData() {
+    setLoading(true)
+    setLoadError('')
+
+    try {
+      const [incidentData, scenario] = await Promise.all([
+        getIncidents(),
+        getScenario(),
+      ])
+
+      setIncidents(incidentData.map(toFrontendIncident))
+      setBuildings(scenario.buildings || [])
+    } catch (error) {
+      setLoadError(error.message || 'Unable to load incident data.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
 
   const metrics = useMemo(() => {
     return {
@@ -162,42 +179,53 @@ function IncidentCenter() {
     }))
   }
 
-  function createIncident(event) {
+  async function createIncident(event) {
     event.preventDefault()
+    setSaving(true)
+    setActionError('')
 
-    const newIncident = {
-      id: `INC-2026-${String(incidents.length + 1).padStart(3, '0')}`,
-      title: form.title.trim(),
-      building: form.building.trim(),
-      severity: form.severity,
-      status: 'Open',
-      category: form.category,
-      reportedBy: 'Operations Team',
-      date: new Date().toISOString().slice(0, 10),
-      description: form.description.trim(),
+    try {
+      const created = await createIncidentApi({
+        title: form.title.trim(),
+        building_id: form.building_id,
+        severity: form.severity,
+        category: form.category,
+        description: form.description.trim(),
+        reported_by: 'Operations Team',
+      })
+
+      const newIncident = toFrontendIncident(created)
+
+      setIncidents((current) => [newIncident, ...current])
+      setForm(emptyForm)
+      setShowCreateModal(false)
+    } catch (error) {
+      setActionError(error.message || 'Unable to create incident.')
+    } finally {
+      setSaving(false)
     }
-
-    setIncidents((current) => [newIncident, ...current])
-    setForm({
-      title: '',
-      building: '',
-      severity: 'Medium',
-      category: 'Operational',
-      description: '',
-    })
-    setShowCreateModal(false)
   }
 
-  function updateIncidentStatus(id, status) {
-    setIncidents((current) =>
-      current.map((incident) =>
-        incident.id === id ? { ...incident, status } : incident,
-      ),
-    )
+  async function updateIncidentStatus(id, status) {
+    setStatusUpdating(true)
+    setActionError('')
 
-    setSelectedIncident((current) =>
-      current && current.id === id ? { ...current, status } : current,
-    )
+    try {
+      const updated = await updateIncidentStatusApi(id, status)
+      const updatedIncident = toFrontendIncident(updated)
+
+      setIncidents((current) =>
+        current.map((incident) =>
+          incident.id === id ? updatedIncident : incident,
+        ),
+      )
+
+      setSelectedIncident(updatedIncident)
+    } catch (error) {
+      setActionError(error.message || 'Unable to update incident status.')
+    } finally {
+      setStatusUpdating(false)
+    }
   }
 
   return (
@@ -218,19 +246,62 @@ function IncidentCenter() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-400"
-        >
-          <Plus size={17} />
-          Report Incident
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActionError('')
+              setShowCreateModal(true)
+            }}
+            disabled={loading || buildings.length === 0}
+            className="flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Plus size={17} />
+            Report Incident
+          </button>
+        </div>
       </div>
 
-      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-300">
-        Demo environment: incident records and status updates are stored only
-        in local page state. Backend persistence is not connected.
+      {loadError && (
+        <div className="flex flex-col gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300 sm:flex-row sm:items-center sm:justify-between">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            onClick={loadData}
+            className="font-medium text-red-200 hover:text-white"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">
+          <p>{actionError}</p>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="text-red-200 hover:text-white"
+            aria-label="Dismiss error"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 px-4 py-3 text-xs text-cyan-300">
+        Incident records and status updates are connected to the HeatWindow backend.
+        Records are stored in the configured incident data file.
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -331,69 +402,87 @@ function IncidentCenter() {
             </thead>
 
             <tbody className="divide-y divide-slate-800">
-              {filteredIncidents.map((incident) => (
-                <tr
-                  key={incident.id}
-                  className="transition hover:bg-slate-800/30"
-                >
-                  <td className="px-5 py-4">
-                    <p className="font-medium text-white">
-                      {incident.title}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {incident.id}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4 text-slate-300">
-                    {incident.building}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
-                        severityStyles[incident.severity]
-                      }`}
-                    >
-                      {incident.severity}
-                    </span>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
-                        statusStyles[incident.status]
-                      }`}
-                    >
-                      {incident.status}
-                    </span>
-                  </td>
-
-                  <td className="px-5 py-4 text-slate-400">
-                    {incident.date}
-                  </td>
-
-                  <td className="px-5 py-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIncident(incident)}
-                      className="text-sm font-medium text-cyan-400 transition hover:text-cyan-300"
-                    >
-                      View details
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredIncidents.length === 0 && (
+              {loading ? (
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-5 py-12 text-center text-sm text-slate-500"
+                    className="px-5 py-12 text-center text-sm text-slate-400"
                   >
-                    No incidents match your search or filters.
+                    Loading incidents...
                   </td>
                 </tr>
+              ) : (
+                <>
+                  {filteredIncidents.map((incident) => (
+                    <tr
+                      key={incident.id}
+                      className="transition hover:bg-slate-800/30"
+                    >
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-white">
+                          {incident.title}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {incident.id}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4 text-slate-300">
+                        {incident.building}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                            severityStyles[incident.severity]
+                          }`}
+                        >
+                          {incident.severity}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                            statusStyles[incident.status]
+                          }`}
+                        >
+                          {incident.status}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4 text-slate-400">
+                        {incident.date}
+                      </td>
+
+                      <td className="px-5 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionError('')
+                            setSelectedIncident(incident)
+                          }}
+                          className="text-sm font-medium text-cyan-400 transition hover:text-cyan-300"
+                        >
+                          View details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {filteredIncidents.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-5 py-12 text-center text-sm text-slate-500"
+                      >
+                        {incidents.length === 0
+                          ? 'No incidents have been recorded yet.'
+                          : 'No incidents match your search or filters.'}
+                      </td>
+                    </tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>
@@ -407,7 +496,9 @@ function IncidentCenter() {
       {showCreateModal && (
         <Modal
           title="Report New Incident"
-          onClose={() => setShowCreateModal(false)}
+          onClose={() => {
+            if (!saving) setShowCreateModal(false)
+          }}
         >
           <form onSubmit={createIncident} className="space-y-4">
             <div>
@@ -416,6 +507,8 @@ function IncidentCenter() {
               </label>
               <input
                 required
+                minLength={3}
+                maxLength={160}
                 value={form.title}
                 onChange={(event) => updateForm('title', event.target.value)}
                 placeholder="Enter incident title"
@@ -427,13 +520,24 @@ function IncidentCenter() {
               <label className="mb-2 block text-sm text-slate-300">
                 Building
               </label>
-              <input
+              <select
                 required
-                value={form.building}
-                onChange={(event) => updateForm('building', event.target.value)}
-                placeholder="Enter building name"
+                value={form.building_id}
+                onChange={(event) =>
+                  updateForm('building_id', event.target.value)
+                }
                 className={inputClass}
-              />
+              >
+                <option value="">Select a building</option>
+                {buildings.map((building) => (
+                  <option
+                    key={building.building_id}
+                    value={building.building_id}
+                  >
+                    {building.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -482,6 +586,7 @@ function IncidentCenter() {
               </label>
               <textarea
                 rows={4}
+                maxLength={2000}
                 value={form.description}
                 onChange={(event) =>
                   updateForm('description', event.target.value)
@@ -494,17 +599,19 @@ function IncidentCenter() {
             <div className="flex justify-end gap-3 pt-2">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setShowCreateModal(false)}
-                className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800"
+                className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
-                className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-400"
+                disabled={saving || !form.building_id}
+                className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Create Incident
+                {saving ? 'Creating...' : 'Create Incident'}
               </button>
             </div>
           </form>
@@ -514,7 +621,9 @@ function IncidentCenter() {
       {selectedIncident && (
         <Modal
           title="Incident Details"
-          onClose={() => setSelectedIncident(null)}
+          onClose={() => {
+            if (!statusUpdating) setSelectedIncident(null)
+          }}
         >
           <div className="space-y-5">
             <div>
@@ -564,6 +673,7 @@ function IncidentCenter() {
                 Update incident status
               </label>
               <select
+                disabled={statusUpdating}
                 value={selectedIncident.status}
                 onChange={(event) =>
                   updateIncidentStatus(
@@ -578,13 +688,20 @@ function IncidentCenter() {
                 <option>Resolved</option>
                 <option>Closed</option>
               </select>
+
+              {statusUpdating && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Saving status update...
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end">
               <button
                 type="button"
+                disabled={statusUpdating}
                 onClick={() => setSelectedIncident(null)}
-                className="rounded-lg bg-slate-700 px-4 py-2.5 text-sm text-white transition hover:bg-slate-600"
+                className="rounded-lg bg-slate-700 px-4 py-2.5 text-sm text-white transition hover:bg-slate-600 disabled:opacity-50"
               >
                 Done
               </button>

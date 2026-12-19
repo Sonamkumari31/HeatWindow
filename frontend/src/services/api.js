@@ -2,17 +2,11 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
-async function postRequest(path, body, errorMessage) {
+async function request(path, options, errorMessage) {
   let response
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    })
+    response = await fetch(`${API_BASE_URL}${path}`, options)
   } catch {
     throw new Error(errorMessage)
   }
@@ -37,24 +31,47 @@ async function postRequest(path, body, errorMessage) {
   return response.json()
 }
 
+async function getRequest(path, errorMessage) {
+  return request(
+    path,
+    { method: 'GET' },
+    errorMessage,
+  )
+}
+
+async function postRequest(path, body, errorMessage) {
+  return request(
+    path,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+    errorMessage,
+  )
+}
+
+async function patchRequest(path, body, errorMessage) {
+  return request(
+    path,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+    errorMessage,
+  )
+}
+
 export async function getScenario() {
-  let response
-
-  try {
-    response = await fetch(`${API_BASE_URL}/api/scenario`)
-  } catch {
-    throw new Error(
-      'Cannot connect to the HeatWindow backend. Check that the backend is running on port 8000.',
-    )
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      `Backend request failed: ${response.status} ${response.statusText}`,
-    )
-  }
-
-  return response.json()
+  return getRequest(
+    '/api/scenario',
+    'Cannot connect to the HeatWindow backend. Check that the backend is running on port 8000.',
+  )
 }
 
 export async function predictThermal(
@@ -106,5 +123,30 @@ export async function simulateDisruption(scenario, disruptions) {
     '/api/disruption/simulate',
     { scenario, disruptions },
     'Cannot connect to the disruption simulation API.',
+  )
+}
+
+// Incident Center API
+
+export async function getIncidents() {
+  return getRequest(
+    '/api/incidents',
+    'Cannot connect to the incident management API.',
+  )
+}
+
+export async function createIncident(incident) {
+  return postRequest(
+    '/api/incidents',
+    incident,
+    'Cannot create the incident. Check the backend connection.',
+  )
+}
+
+export async function updateIncidentStatus(incidentId, status) {
+  return patchRequest(
+    `/api/incidents/${encodeURIComponent(incidentId)}`,
+    { status },
+    'Cannot update the incident status. Check the backend connection.',
   )
 }
