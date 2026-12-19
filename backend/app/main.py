@@ -1,18 +1,25 @@
+from app.middleware.request_size import RequestSizeLimitMiddleware
+from app.config import get_settings
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+settings = get_settings()
+
 app = FastAPI(
-    title="HeatWindow API",
+    debug=settings.debug,
+    title=settings.app_name,
     description="Emergency Thermal Intelligence & Resource Allocation System",
-    version="0.1.0"
+    version=settings.app_version
+)
+
+app.add_middleware(
+    RequestSizeLimitMiddleware,
+    max_bytes=settings.max_request_size_bytes,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
