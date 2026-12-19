@@ -29,6 +29,7 @@ const navigationGroups = [
     label: 'INTELLIGENCE',
     items: [
       { name: 'Optimization & Allocation', path: '/optimization', icon: SlidersHorizontal },
+      { name: '24-Hour Heating Schedule', path: '/scheduling', icon: CalendarClock },
       { name: 'Disruption & Reallocation', path: '/disruptions', icon: ArrowRightLeft },
       { name: 'Simulation Lab', path: '/simulation', icon: FlaskConical },
       { name: 'Performance & Evaluation', path: '/performance', icon: Gauge },

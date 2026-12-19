@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,6 +10,8 @@ from app.api.thermal import router as thermal_router
 from app.api.heat_window import router as heat_window_router
 from app.api.risk import router as risk_router
 from app.api.optimization import router as optimization_router
+from app.api.disruption import router as disruption_router
+from app.api.scheduling import router as scheduling_router
 
 
 settings = get_settings()
@@ -56,3 +59,5 @@ app.include_router(thermal_router)
 app.include_router(heat_window_router)
 app.include_router(risk_router)
 app.include_router(optimization_router)
+app.include_router(disruption_router)
+app.include_router(scheduling_router)

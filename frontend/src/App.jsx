@@ -7,6 +7,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Buildings = lazy(() => import('./pages/Buildings'))
 const HeatWindows = lazy(() => import('./pages/HeatWindows'))
 const Optimization = lazy(() => import('./pages/Optimization'))
+const Scheduling = lazy(() => import('./pages/Scheduling'))
 const Disruptions = lazy(() => import('./pages/Disruptions'))
 const Simulation = lazy(() => import('./pages/Simulation'))
 const Performance = lazy(() => import('./pages/Performance'))
@@ -34,6 +35,7 @@ function App() {
           <Route path="/buildings" element={<Buildings />} />
           <Route path="/heat-windows" element={<HeatWindows />} />
           <Route path="/optimization" element={<Optimization />} />
+          <Route path="/scheduling" element={<Scheduling />} />
           <Route path="/disruptions" element={<Disruptions />} />
           <Route path="/simulation" element={<Simulation />} />
           <Route path="/performance" element={<Performance />} />

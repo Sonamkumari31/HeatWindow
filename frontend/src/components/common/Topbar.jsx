@@ -7,8 +7,14 @@ const pageNames = {
   '/buildings': 'Buildings',
   '/heat-windows': 'Intervention Windows',
   '/optimization': 'Optimization & Allocation',
-  '/risk': 'Risk Assessment',
+  '/scheduling': '24-Hour Heating Schedule',
+  '/disruptions': 'Disruption & Reallocation',
   '/simulation': 'Simulation Lab',
+  '/performance': 'Performance & Evaluation',
+  '/thermal-intelligence': 'Thermal Intelligence',
+  '/incidents': 'Incident Center',
+  '/risk': 'Risk Assessment',
+  '/settings': 'Platform Settings',
 }
 
 function Topbar({ onMenuClick }) {
@@ -19,6 +25,7 @@ function Topbar({ onMenuClick }) {
     <header className="topbar">
       <div className="topbar-left">
         <button
+          type="button"
           className="mobile-menu-button"
           onClick={onMenuClick}
           aria-label="Open navigation"

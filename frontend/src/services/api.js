@@ -1,5 +1,41 @@
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+
+async function postRequest(path, body, errorMessage) {
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new Error(errorMessage)
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    const detail = error.detail
+
+    let message
+
+    if (typeof detail === 'string') {
+      message = detail
+    } else if (detail) {
+      message = JSON.stringify(detail, null, 2)
+    } else {
+      message = `${errorMessage} HTTP ${response.status}: ${response.statusText}`
+    }
+
+    throw new Error(message)
+  }
+
+  return response.json()
+}
 
 export async function getScenario() {
   let response
@@ -20,75 +56,55 @@ export async function getScenario() {
 
   return response.json()
 }
-export async function predictThermal(scenario, heatingAllocations = {}) {
-  let response
 
-  try {
-    response = await fetch(`${API_BASE_URL}/api/thermal/predict`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        scenario,
-        heating_allocations_kw: heatingAllocations,
-      }),
-    })
-  } catch {
-    throw new Error('Cannot connect to the thermal prediction API.')
-  }
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error(error.detail || `Thermal API failed: ${response.status}`)
-  }
-
-  return response.json()
+export async function predictThermal(
+  scenario,
+  heatingAllocations = {},
+) {
+  return postRequest(
+    '/api/thermal/predict',
+    {
+      scenario,
+      heating_allocations_kw: heatingAllocations,
+    },
+    'Cannot connect to the thermal prediction API.',
+  )
 }
-export async function calculateRisk(scenario, heatingAllocations = {}) {
-  let response
 
-  try {
-    response = await fetch(`${API_BASE_URL}/api/risk/calculate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        scenario,
-        heating_allocations_kw: heatingAllocations,
-      }),
-    })
-  } catch {
-    throw new Error('Cannot connect to the risk assessment API.')
-  }
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error(error.detail || `Risk API failed: ${response.status}`)
-  }
-
-  return response.json()
+export async function calculateRisk(
+  scenario,
+  heatingAllocations = {},
+) {
+  return postRequest(
+    '/api/risk/calculate',
+    {
+      scenario,
+      heating_allocations_kw: heatingAllocations,
+    },
+    'Cannot connect to the risk assessment API.',
+  )
 }
+
 export async function optimizeAllocation(scenario) {
-  let response
+  return postRequest(
+    '/api/optimization/optimize',
+    { scenario },
+    'Cannot connect to the optimization API.',
+  )
+}
 
-  try {
-    response = await fetch(`${API_BASE_URL}/api/optimization/optimize`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ scenario }),
-    })
-  } catch {
-    throw new Error('Cannot connect to the optimization API.')
-  }
+export async function scheduleHeating(scenario) {
+  return postRequest(
+    '/api/scheduling/schedule',
+    { scenario },
+    'Cannot connect to the heating scheduling API.',
+  )
+}
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error(error.detail || `Optimization API failed: ${response.status}`)
-  }
-
-  return response.json()
+export async function simulateDisruption(scenario, disruptions) {
+  return postRequest(
+    '/api/disruption/simulate',
+    { scenario, disruptions },
+    'Cannot connect to the disruption simulation API.',
+  )
 }
