@@ -1,0 +1,143 @@
+{
+  "scenario_id": "SYNTHETIC-WINTER-001",
+  "scenario_version": 1,
+  "horizon_hours": 24.0,
+  "model": "weighted_risk_v1",
+  "total_buildings": 6,
+  "immediate_action_count": 1,
+  "average_risk_score": 62.2878,
+  "results": [
+    {
+      "building_id": "B006",
+      "name": "Residential Block B",
+      "occupants": 75,
+      "vulnerable_occupants": 20,
+      "initial_temp_c": 15.0,
+      "min_safe_temp_c": 16.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 0.0,
+      "heat_window_status": "already_unsafe",
+      "horizon_hours": 24.0,
+      "risk_score": 70.6667,
+      "risk_level": "high",
+      "immediate_action_required": true,
+      "priority_rank": 1,
+      "components": {
+        "thermal_urgency": 1.0,
+        "vulnerability": 0.266667,
+        "criticality": 0.6,
+        "population_exposure": 0.5
+      }
+    },
+    {
+      "building_id": "B002",
+      "name": "Elderly Care Center",
+      "occupants": 65,
+      "vulnerable_occupants": 60,
+      "initial_temp_c": 19.0,
+      "min_safe_temp_c": 18.0,
+      "heating_power_kw": 20.0,
+      "heat_window_hours": 1.245370370370372,
+      "heat_window_status": "threshold_crossed",
+      "horizon_hours": 24.0,
+      "risk_score": 82.0322,
+      "risk_level": "critical",
+      "immediate_action_required": false,
+      "priority_rank": 2,
+      "components": {
+        "thermal_urgency": 0.792438,
+        "vulnerability": 0.923077,
+        "criticality": 1.0,
+        "population_exposure": 0.433333
+      }
+    },
+    {
+      "building_id": "B003",
+      "name": "Emergency Shelter",
+      "occupants": 150,
+      "vulnerable_occupants": 45,
+      "initial_temp_c": 17.0,
+      "min_safe_temp_c": 16.0,
+      "heating_power_kw": 15.0,
+      "heat_window_hours": 1.1796836982968368,
+      "heat_window_status": "threshold_crossed",
+      "horizon_hours": 24.0,
+      "risk_score": 69.6693,
+      "risk_level": "high",
+      "immediate_action_required": false,
+      "priority_rank": 3,
+      "components": {
+        "thermal_urgency": 0.803386,
+        "vulnerability": 0.3,
+        "criticality": 0.8,
+        "population_exposure": 1.0
+      }
+    },
+    {
+      "building_id": "B005",
+      "name": "Community School",
+      "occupants": 110,
+      "vulnerable_occupants": 30,
+      "initial_temp_c": 16.0,
+      "min_safe_temp_c": 15.0,
+      "heating_power_kw": 8.0,
+      "heat_window_hours": 0.8882106413994169,
+      "heat_window_status": "threshold_crossed",
+      "horizon_hours": 24.0,
+      "risk_score": 62.7498,
+      "risk_level": "high",
+      "immediate_action_required": false,
+      "priority_rank": 4,
+      "components": {
+        "thermal_urgency": 0.851965,
+        "vulnerability": 0.272727,
+        "criticality": 0.4,
+        "population_exposure": 0.733333
+      }
+    },
+    {
+      "building_id": "B004",
+      "name": "Residential Block A",
+      "occupants": 90,
+      "vulnerable_occupants": 25,
+      "initial_temp_c": 18.0,
+      "min_safe_temp_c": 16.0,
+      "heating_power_kw": 10.0,
+      "heat_window_hours": 2.7602967898243467,
+      "heat_window_status": "threshold_crossed",
+      "horizon_hours": 24.0,
+      "risk_score": 48.942,
+      "risk_level": "moderate",
+      "immediate_action_required": false,
+      "priority_rank": 5,
+      "components": {
+        "thermal_urgency": 0.539951,
+        "vulnerability": 0.277778,
+        "criticality": 0.6,
+        "population_exposure": 0.6
+      }
+    },
+    {
+      "building_id": "B001",
+      "name": "Central Hospital",
+      "occupants": 120,
+      "vulnerable_occupants": 80,
+      "initial_temp_c": 20.0,
+      "min_safe_temp_c": 18.0,
+      "heating_power_kw": 30.0,
+      "heat_window_hours": null,
+      "heat_window_status": "safe_within_horizon",
+      "horizon_hours": 24.0,
+      "risk_score": 39.6667,
+      "risk_level": "moderate",
+      "immediate_action_required": false,
+      "priority_rank": 6,
+      "components": {
+        "thermal_urgency": 0.0,
+        "vulnerability": 0.666667,
+        "criticality": 1.0,
+        "population_exposure": 0.8
+      }
+    }
+  ]
+}

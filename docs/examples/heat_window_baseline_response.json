@@ -1,0 +1,74 @@
+{
+  "scenario_id": "SYNTHETIC-WINTER-001",
+  "scenario_version": 1,
+  "horizon_hours": 24.0,
+  "method": "linear_interpolation",
+  "results": [
+    {
+      "building_id": "B001",
+      "name": "Central Hospital",
+      "initial_temp_c": 20.0,
+      "min_safe_temp_c": 18.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 2.9941566645609625,
+      "crossing_timestamp": "2026-12-17T02:59:38.963992Z",
+      "horizon_hours": 24.0,
+      "status": "threshold_crossed"
+    },
+    {
+      "building_id": "B002",
+      "name": "Elderly Care Center",
+      "initial_temp_c": 19.0,
+      "min_safe_temp_c": 18.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 0.6800027639579888,
+      "crossing_timestamp": "2026-12-17T00:40:48.009950Z",
+      "horizon_hours": 24.0,
+      "status": "threshold_crossed"
+    },
+    {
+      "building_id": "B003",
+      "name": "Emergency Shelter",
+      "initial_temp_c": 17.0,
+      "min_safe_temp_c": 16.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 0.8173592493297592,
+      "crossing_timestamp": "2026-12-17T00:49:02.493298Z",
+      "horizon_hours": 24.0,
+      "status": "threshold_crossed"
+    },
+    {
+      "building_id": "B004",
+      "name": "Residential Block A",
+      "initial_temp_c": 18.0,
+      "min_safe_temp_c": 16.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 1.9700123660346252,
+      "crossing_timestamp": "2026-12-17T01:58:12.044518Z",
+      "horizon_hours": 24.0,
+      "status": "threshold_crossed"
+    },
+    {
+      "building_id": "B005",
+      "name": "Community School",
+      "initial_temp_c": 16.0,
+      "min_safe_temp_c": 15.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 0.7666561414587942,
+      "crossing_timestamp": "2026-12-17T00:45:59.962109Z",
+      "horizon_hours": 24.0,
+      "status": "threshold_crossed"
+    },
+    {
+      "building_id": "B006",
+      "name": "Residential Block B",
+      "initial_temp_c": 15.0,
+      "min_safe_temp_c": 16.0,
+      "heating_power_kw": 0.0,
+      "heat_window_hours": 0.0,
+      "crossing_timestamp": "2026-12-17T00:00:00Z",
+      "horizon_hours": 24.0,
+      "status": "already_unsafe"
+    }
+  ]
+}
