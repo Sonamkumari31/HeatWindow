@@ -252,9 +252,9 @@ function Optimization() {
           {result && (
             <div className="panel p-5">
               <div className="flex items-center gap-2">
-                <CheckCircle2 size={18} className="text-emerald-400" />
+                {Number(result.unmet_demand_kw) > 0.01 ? (<AlertTriangle size={18} className="text-amber-400" />) : (<CheckCircle2 size={18} className="text-emerald-400" />)}
                 <h3 className="font-semibold text-slate-100">
-                  Optimization Summary
+                  {Number(result.unmet_demand_kw) > 0.01 ? 'Resource-Constrained Allocation' : 'Allocation Summary'}
                 </h3>
               </div>
 
@@ -274,7 +274,7 @@ function Optimization() {
 
                 <div className="mt-2 h-2 overflow-hidden rounded bg-slate-700">
                   <div
-                    className="h-full rounded bg-emerald-400"
+                    className={`h-full rounded ${Number(result.unmet_demand_kw) > 0.01 ? "bg-amber-400" : "bg-emerald-400"}`}
                     style={{
                       width: `${Number(result.total_demand_kw) > 0
                         ? Math.min(100, (result.total_allocated_kw / result.total_demand_kw) * 100)
@@ -328,7 +328,7 @@ function Optimization() {
                         ? 'border-orange-500/30 bg-orange-500/10 text-orange-400'
                         : 'border-slate-600 bg-slate-700/30 text-slate-300'
                   }`}>
-                    {String(building.risk_level).toUpperCase()}
+                    {String(building.risk_level || "Unknown").toUpperCase()}
                   </span>
                 </div>
 
