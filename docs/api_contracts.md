@@ -451,3 +451,27 @@ not array position.
 - Heating feasibility is not enforced by this API.
 - This model is not validated for real-world
   emergency or medical decision-making.
+
+## Scenario Computational Limits
+
+The backend introduces the following proposed MVP
+validation constraints:
+
+- Maximum 100 buildings.
+- Maximum 200 resources.
+- Maximum 673 weather forecast points.
+- Maximum forecast horizon of 168 hours.
+
+Invalid scenario inputs are rejected during validation.
+
+The default HTTP request body limit is 2 MiB.
+Oversized request bodies receive HTTP 413.
+
+Handled API responses include a server-generated
+X-Request-ID header for request correlation.
+
+Existing thermal, Heat Window and risk response
+structures remain unchanged.
+
+These constraints should be reviewed jointly before
+final integration.

@@ -250,3 +250,28 @@ physically available from emergency resources.
 
 The prototype is not a validated emergency
 response or medical safety system.
+
+## Backend Orchestration and Operational Readiness
+
+The scenario analysis service combines existing
+thermal prediction, Heat Window calculation and
+risk ranking engines through a reusable internal
+Python interface.
+
+Decision intelligence modules can use this service
+to evaluate candidate heating allocations without
+duplicating the underlying intelligence models.
+
+Operational safeguards include:
+
+- Environment-based configuration.
+- Explicit production CORS validation.
+- Request body size protection.
+- Scenario computational limits.
+- Structured JSON request logging.
+- Unique request identifiers.
+- Non-root Docker execution.
+- Automated CI and container validation.
+
+Cloud deployment and final decision intelligence
+integration remain pending.

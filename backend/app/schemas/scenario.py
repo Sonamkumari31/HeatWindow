@@ -1,3 +1,4 @@
+from app.utils.limits import validate_scenario_limits
 from datetime import timezone
 
 from pydantic import (
@@ -60,4 +61,10 @@ class Scenario(BaseModel):
                 "Weather timestamps must be strictly increasing"
             )
 
+        return self
+
+
+    @model_validator(mode="after")
+    def enforce_computational_limits(self):
+        validate_scenario_limits(self)
         return self
