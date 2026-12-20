@@ -39,7 +39,8 @@ function Scheduling() {
   }
 
   useEffect(() => {
-    loadScenario()
+    const timer = setTimeout(() => { void loadScenario() }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   async function runScheduling() {

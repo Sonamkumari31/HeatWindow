@@ -173,7 +173,8 @@ export default function Performance() {
   }, [])
 
   useEffect(() => {
-    loadEvaluation()
+    const timer = setTimeout(() => { void loadEvaluation() }, 0)
+    return () => clearTimeout(timer)
   }, [loadEvaluation])
 
   const optimization = evaluation?.optimization

@@ -37,7 +37,8 @@ function Optimization() {
   }
 
   useEffect(() => {
-    loadScenario()
+    const timer = setTimeout(() => { void loadScenario() }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   async function runOptimization() {
