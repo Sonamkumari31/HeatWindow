@@ -218,7 +218,7 @@ Open another terminal from the repository root:
 
 cd frontend
 
-npm install
+npm ci
 
 ```
 
@@ -303,6 +303,70 @@ Some detailed API and database documents describe proposed future capabilities. 
 - Backend modelling, optimization logic, and persistence are separate from frontend responsibilities.
 
 
+
+## S3-Compatible Assessment Report Storage
+
+HeatWindow implements optional assessment report storage
+using Boto3 and an S3-compatible storage service.
+
+The `POST /api/reports/assessment` endpoint generates
+JSON reports containing:
+
+- Thermal predictions.
+- Heat Window calculations.
+- Ranked building risks.
+- Scenario summary metrics.
+
+Report generation, upload, object verification,
+retrieval and JSON validation were successfully tested
+end to end using LocalStack S3 emulation.
+
+Report storage is disabled by default. Configuration
+is documented in `backend/.env.example`.
+
+**AWS deployment status:** LocalStack provides local
+S3 emulation. The application has not been deployed
+to actual AWS infrastructure. The current storage
+implementation supports approved local endpoints.
+
+## Testing and Validation
+
+The combined application baseline (`5d2f51a`)
+was validated through:
+
+- 262 passing backend automated tests.
+- Backend dependency and compilation checks.
+- Docker build, container health and API validation.
+- Successful frontend ESLint validation.
+- Successful Vite production build.
+- npm audit reporting zero vulnerabilities.
+- Local frontend-to-backend integration testing.
+- Thermal prediction, optimization, scheduling,
+  risk assessment and disruption simulation.
+- LocalStack S3 report upload and retrieval testing.
+
+## Thermal Model and Operational Safety
+
+HeatWindow uses a first-order RC thermal model,
+Heat Window threshold estimation and weighted
+building risk assessment.
+
+The demonstration uses six synthetic buildings,
+seven resources and a 24-hour weather forecast
+with 97 weather points.
+
+Resource shortages may result in unmet heating
+demand, unsafe predicted temperatures and
+infeasible schedules. Successful simulation does
+not guarantee building safety.
+
+Intervention crew assignments and platform settings
+include frontend demonstration functionality.
+They are not backend-validated crew scheduling
+or persistent operational configuration.
+
+The system is a decision-support prototype and
+requires further validation before real-world use.
 
 ## Future Scope
 
