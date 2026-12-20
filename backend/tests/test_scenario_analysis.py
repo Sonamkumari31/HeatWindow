@@ -230,3 +230,9 @@ def test_service_matches_existing_apis(scenario, allocations):
         assert service["building_id"] == api["building_id"]
         assert service["risk_score"] == api["risk_score"]
         assert service["priority_rank"] == api["priority_rank"]
+def test_forecast_timestamps_are_utc_z_format(scenario):
+    result = analyze_scenario(scenario)
+
+    for prediction in result["thermal_predictions"]:
+        for point in prediction["forecast"]:
+            assert point["timestamp"].endswith("Z")

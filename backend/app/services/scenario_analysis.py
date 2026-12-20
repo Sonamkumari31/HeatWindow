@@ -1,3 +1,8 @@
+
+from datetime import datetime, timezone
+
+from fastapi.encoders import jsonable_encoder
+
 from app.engines.thermal import (
     predict_temperature,
     calculate_heating_demand,
@@ -32,14 +37,14 @@ def analyze_scenario(
         ),
     )
 
-    scenario = request.scenario
+    validated_scenario = request.scenario
     allocations = request.heating_allocations_kw
 
     thermal_results = []
     heat_window_results = []
     risk_results = []
 
-    for building in scenario.buildings:
+    for building in validated_scenario.buildings:
         heating_power = allocations.get(
             building.building_id,
             0.0,
@@ -47,7 +52,7 @@ def analyze_scenario(
 
         forecast = predict_temperature(
             building,
-            scenario.weather,
+            validated_scenario.weather,
             heating_power,
         )
 
@@ -61,7 +66,7 @@ def analyze_scenario(
             "heating_demand_kw": round(
                 calculate_heating_demand(
                     building,
-                    scenario.weather[0].outdoor_temp_c,
+                    validated_scenario.weather[0].outdoor_temp_c,
                 ),
                 4,
             ),
@@ -70,50 +75,66 @@ def analyze_scenario(
 
         heat_window_results.append(
             calculate_heat_window(
-                building,
-                scenario.weather,
-                heating_power,
+                building=building,
+                weather=validated_scenario.weather,
+                heating_power_kw=heating_power,
             )
         )
 
         risk_results.append(
             calculate_risk(
-                building,
-                scenario.weather,
-                heating_power,
+                building=building,
+                weather=validated_scenario.weather,
+                heating_power_kw=heating_power,
             )
         )
 
     ranked_risks = rank_building_risks(risk_results)
 
     horizon_hours = (
-        scenario.weather[-1].timestamp
-        - scenario.weather[0].timestamp
+        validated_scenario.weather[-1].timestamp
+        - validated_scenario.weather[0].timestamp
     ).total_seconds() / 3600
 
-    return {
-        "scenario_id": scenario.scenario_id,
-        "scenario_version": scenario.version,
+    average_risk_score = (
+        sum(
+            result["risk_score"]
+            for result in ranked_risks
+        )
+        / len(ranked_risks)
+    )
+
+    result = {
+        "scenario_id": validated_scenario.scenario_id,
+        "scenario_version": validated_scenario.version,
         "horizon_hours": horizon_hours,
         "thermal_predictions": thermal_results,
         "heat_windows": heat_window_results,
         "ranked_risks": ranked_risks,
         "summary": {
-            "total_buildings": len(scenario.buildings),
+            "total_buildings": len(validated_scenario.buildings),
             "total_heating_power_kw": round(
                 sum(allocations.values()),
                 4,
             ),
             "immediate_action_count": sum(
-                result["immediate_action_required"]
-                for result in ranked_risks
+                risk["immediate_action_required"]
+                for risk in ranked_risks
             ),
             "average_risk_score": round(
-                sum(
-                    result["risk_score"]
-                    for result in ranked_risks
-                ) / len(ranked_risks),
+                average_risk_score,
                 4,
             ),
         },
     }
+
+    return jsonable_encoder(
+        result,
+        custom_encoder={
+            datetime: lambda value: (
+                value.astimezone(timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
+        },
+    )
