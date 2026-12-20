@@ -234,3 +234,12 @@ frontend/dist/
 *.db
 *.sqlite
 *.sqlite3
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Backup files
+*.bak
