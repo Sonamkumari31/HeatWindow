@@ -15,6 +15,7 @@ from app.api.optimization import router as optimization_router
 from app.api.disruption import router as disruption_router
 from app.api.scheduling import router as scheduling_router
 from app.api.incidents import router as incidents_router
+from app.api.reports import router as reports_router
 
 
 settings = get_settings()
@@ -71,5 +72,6 @@ app.include_router(optimization_router)
 app.include_router(disruption_router)
 app.include_router(scheduling_router)
 app.include_router(incidents_router)
+app.include_router(reports_router)
 
 app.add_middleware(RequestLoggingMiddleware)
