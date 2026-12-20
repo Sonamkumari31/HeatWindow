@@ -1,0 +1,137 @@
+name: Backend Docker Validation
+
+on:
+  push:
+    branches:
+      - main
+      - integration
+      - 'feature/**'
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-docker.yml'
+
+  pull_request:
+    branches:
+      - main
+      - integration
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-docker.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-validation:
+    name: Build and Validate Backend Container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t heatwindow-backend:test \
+            ./backend
+
+      - name: Start production container
+        run: |
+          docker run -d \
+            --name heatwindow-test \
+            -p 127.0.0.1:8000:8000 \
+            -e HEATWINDOW_ENVIRONMENT=production \
+            -e HEATWINDOW_DEBUG=false \
+            -e HEATWINDOW_CORS_ORIGINS='[]' \
+            heatwindow-backend:test
+
+      - name: Wait for container health
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(docker inspect \
+              --format='{{.State.Health.Status}}' \
+              heatwindow-test)
+
+            echo "Attempt $attempt: $status"
+
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+
+            sleep 3
+          done
+
+          echo "Container did not become healthy"
+          exit 1
+
+      - name: Verify API endpoints
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+
+          base = "http" + "://127.0.0.1:8000"
+
+          def get(path):
+              with urllib.request.urlopen(
+                  base + path, timeout=10
+              ) as response:
+                  assert response.status == 200
+                  return json.load(response)
+
+          health = get("/api/health")
+          assert health["status"] == "healthy"
+          print("PASS: Health endpoint")
+
+          scenario = get("/api/scenario")
+          assert len(scenario["buildings"]) == 6
+          assert len(scenario["resources"]) == 7
+          assert len(scenario["weather"]) == 97
+          print("PASS: Scenario endpoint")
+
+          payload = json.dumps({
+              "scenario": scenario,
+              "heating_allocations_kw": {},
+          }).encode()
+
+          request = urllib.request.Request(
+              base + "/api/thermal/predict",
+              data=payload,
+              headers={
+                  "Content-Type": "application/json"
+              },
+              method="POST",
+          )
+
+          with urllib.request.urlopen(
+              request, timeout=10
+          ) as response:
+              assert response.status == 200
+              result = json.load(response)
+
+          assert len(result["predictions"]) == 6
+          assert result["horizon_hours"] == 24
+          print("PASS: Thermal prediction endpoint")
+          PY
+
+      - name: Verify non-root execution
+        run: |
+          user_id=$(docker exec heatwindow-test id -u)
+          test "$user_id" -ne 0
+          echo "PASS: Container runs as UID $user_id"
+
+      - name: Display container logs
+        if: always()
+        run: docker logs heatwindow-test || true
+
+      - name: Remove test container
+        if: always()
+        run: docker rm -f heatwindow-test || true
